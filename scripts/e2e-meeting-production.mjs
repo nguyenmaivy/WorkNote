@@ -220,14 +220,14 @@ try {
   } else {
     const ytCases = [
       {
-        key: "test2_english",
+        caseId: "test2_english",
         url: TEST2_URL,
         language: "en",
         maxSeconds: 150,
         pattern: /kaggle|google cloud|coding agents|brenda|anand|smitha/i,
       },
       {
-        key: "test3_bilingual",
+        caseId: "test3_bilingual",
         url: TEST3_URL,
         language: "auto",
         maxSeconds: 120,
@@ -274,7 +274,7 @@ try {
 
         if (!importResp.ok() || !createdSessionId) {
           ytAllOk = false;
-          ytResults[tc.key] = {
+          ytResults[tc.caseId] = {
             status: "FAIL",
             httpStatus: importResp.status(),
             error: importData.error || "Failed to start import-web",
@@ -288,7 +288,7 @@ try {
           if (finalSession.status !== "stopped" || !matched) {
             ytAllOk = false;
           }
-          ytResults[tc.key] = {
+          ytResults[tc.caseId] = {
             status: finalSession.status === "stopped" && matched ? "PASS" : "FAIL",
             sessionStatus: finalSession.status,
             segmentCount: finals.length,
@@ -298,7 +298,7 @@ try {
         }
       } catch (err) {
         ytAllOk = false;
-        ytResults[tc.key] = { status: "FAIL", error: err.message };
+        ytResults[tc.caseId] = { status: "FAIL", error: err.message };
       } finally {
         await page.unroute("**/api/meeting/sessions/import-web", routeHandler);
       }

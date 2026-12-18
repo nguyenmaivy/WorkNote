@@ -10,6 +10,5 @@ export default defineConfig({
     clearMocks: true,
     restoreMocks: true,
     maxWorkers: 2,
-    minWorkers: 1,
   },
 });

@@ -21,6 +21,16 @@ export class MeetingStore {
       CREATE TABLE IF NOT EXISTS notes(session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, revision INTEGER NOT NULL, watermark_seq INTEGER NOT NULL, created_at TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY(session_id,revision), UNIQUE(session_id,watermark_seq));
       CREATE INDEX IF NOT EXISTS events_session_type_seq ON events(session_id,type,seq);
       UPDATE schema_version SET version=2;
+      CREATE TABLE IF NOT EXISTS meeting_final_search(session_id TEXT NOT NULL,seq INTEGER NOT NULL,text TEXT NOT NULL,PRIMARY KEY(session_id,seq));
+      CREATE TRIGGER IF NOT EXISTS meeting_search_insert AFTER INSERT ON events WHEN new.type='transcript.final' BEGIN
+        INSERT INTO meeting_final_search(session_id,seq,text) VALUES(new.session_id,new.seq,json_extract(new.payload,'$.segment.text_raw'));
+      END;
+      CREATE TRIGGER IF NOT EXISTS meeting_search_delete AFTER DELETE ON events BEGIN
+        DELETE FROM meeting_final_search WHERE session_id=old.session_id AND seq=old.seq;
+      END;
+      INSERT INTO meeting_final_search(session_id,seq,text)
+        SELECT session_id,seq,json_extract(payload,'$.segment.text_raw') FROM events e WHERE type='transcript.final'
+        AND NOT EXISTS(SELECT 1 FROM meeting_final_search f WHERE f.session_id=e.session_id AND f.seq=e.seq);
       COMMIT;`);
     for (const session of this.list()) {
       if (["starting", "recording", "stopping"].includes(session.status)) {
@@ -69,6 +79,39 @@ export class MeetingStore {
   finals(id: string, after = 0, limit = 30): Extract<MeetingEvent, { type: "transcript.final" }>[] {
     if (!this.get(id)) throw new Error("Session not found");
     return this.db.prepare("SELECT payload FROM events WHERE session_id=? AND type='transcript.final' AND seq>? ORDER BY seq LIMIT ?").all(id, after, limit).map(row => JSON.parse(String(row.payload)));
+  }
+  questionContext(id: string, question: string): { finals: Extract<MeetingEvent, { type: "transcript.final" }>[]; watermark: number } {
+    const session = this.get(id); if (!session) throw new Error("Session not found");
+    const terms = [...new Set(question.normalize("NFC").toLocaleLowerCase("vi").match(/[\p{L}\p{N}]+/gu) || [])].slice(0, 24);
+    const recent = this.db.prepare("SELECT payload FROM events WHERE session_id=? AND type='transcript.final' ORDER BY seq DESC LIMIT 8").all(id);
+    // shortcut: bundled SQLite lacks FTS5; Unicode NFC + Vietnamese locale folding scans one session's indexed rows, replace with FTS5 when the runtime supports it.
+    let matches: { payload: unknown }[] = [];
+    if (terms.length) {
+      const candidates = this.db.prepare("SELECT f.seq, f.text, e.payload FROM meeting_final_search f JOIN events e ON e.session_id=f.session_id AND e.seq=f.seq WHERE f.session_id=? ORDER BY e.seq DESC").all(id);
+      const scored: { seq: number; score: number; payload: unknown }[] = [];
+      for (const row of candidates) {
+        const normalizedText = String(row.text).normalize("NFC").toLocaleLowerCase("vi");
+        let score = 0;
+        for (const term of terms) {
+          if (normalizedText.includes(term)) score++;
+        }
+        if (score > 0) scored.push({ seq: Number(row.seq), score, payload: row.payload });
+      }
+      scored.sort((a, b) => b.score - a.score || b.seq - a.seq);
+      matches = scored.slice(0, 12);
+    }
+    const unique = new Map<number, Extract<MeetingEvent, { type: "transcript.final" }>>();
+    let size = 0;
+    // Reserve recent context before relevance hits so explicit corrections can reach the model.
+    for (const row of [...recent, ...matches]) {
+      const event = JSON.parse(String(row.payload)) as Extract<MeetingEvent, { type: "transcript.final" }>;
+      if (unique.has(event.seq)) continue;
+      const length = JSON.stringify(event.segment).length;
+      if (size + length > 10000) continue;
+      unique.set(event.seq, event); size += length;
+    }
+    const last = this.db.prepare("SELECT MAX(seq) AS seq FROM events WHERE session_id=? AND type='transcript.final'").get(id);
+    return { finals: [...unique.values()].sort((a, b) => a.seq - b.seq), watermark: Number(last?.seq || 0) };
   }
   note(id: string): MeetingNoteRevision | null {
     if (!this.get(id)) throw new Error("Session not found");

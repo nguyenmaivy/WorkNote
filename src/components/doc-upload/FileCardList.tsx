@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Bot, CheckCircle2, RefreshCw, Trash2, MoreVertical, FileText, Image as ImageIcon, Music, Film, Loader2, AlertTriangle } from "lucide-react";
 import type { UploadedFile } from "../../types";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 interface FileCardListProps {
   files: UploadedFile[];
@@ -57,6 +58,7 @@ export function FileCardList({
   onRetryFile,
   fileProgress,
 }: FileCardListProps) {
+  const { t } = useLanguage();
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   const renderStatusPill = (file: UploadedFile) => {
@@ -65,8 +67,8 @@ export function FileCardList({
       return (
         <div className="flex items-center gap-1.5">
           <div className="w-2 h-2 rounded-full bg-[var(--color-secondary)]" />
-          <span className="text-[11px] text-[var(--color-secondary)] font-medium">
-            {isAudioOrVideo ? "Transcribed" : "OCR Complete"}
+          <span className="text-[12px] text-[var(--color-secondary)] font-medium">
+            {isAudioOrVideo ? t("Đã chép lời", "Transcribed") : t("Đã trích xuất", "OCR Complete")}
           </span>
         </div>
       );
@@ -76,8 +78,8 @@ export function FileCardList({
       return (
         <div className="flex items-center gap-1.5">
           <Loader2 size={12} className="text-[var(--color-tertiary)] animate-spin" />
-          <span className="text-[11px] text-[var(--color-tertiary)] font-medium">
-            Processing... {pct}%
+          <span className="text-[12px] text-[var(--color-tertiary)] font-medium">
+            {t("Đang xử lý...", "Processing...")} {pct}%
           </span>
         </div>
       );
@@ -86,44 +88,50 @@ export function FileCardList({
       return (
         <div className="flex items-center gap-1.5">
           <AlertTriangle size={12} className="text-[var(--color-error)]" />
-          <span className="text-[11px] text-[var(--color-error)] font-medium">Error</span>
+          <span className="text-[12px] text-[var(--color-error)] font-medium">{t("Lỗi", "Error")}</span>
         </div>
       );
     }
     return (
       <div className="flex items-center gap-1.5">
         <div className="w-2 h-2 rounded-full bg-[var(--color-warning)]" />
-        <span className="text-[11px] text-[var(--color-warning)] font-medium">Queued</span>
+        <span className="text-[12px] text-[var(--color-warning)] font-medium">{t("Đang chờ", "Queued")}</span>
       </div>
     );
   };
 
   return (
-    <section className="lg:col-span-2 space-y-4">
+    <section className="w-full space-y-4">
       <div className="flex justify-between items-center">
         <h2 className="text-[22px] font-semibold text-[var(--color-text-primary)] font-display">
-          Recent Documents
+          {t("Tài liệu gần đây", "Recent Documents")}
         </h2>
         {files.length > 0 && (
-          <button className="text-[14px] font-medium text-[var(--color-primary)] hover:underline">
-            View All
-          </button>
+          <span className="text-[13px] font-medium text-[var(--color-text-secondary)]">
+            {t(`${files.length} tài liệu`, `${files.length} files`)}
+          </span>
         )}
       </div>
 
       {files.length === 0 ? (
-        <div className="border border-dashed border-[var(--color-outline-variant)] rounded-[12px] glass-tint p-10 text-center flex flex-col items-center">
-          <div className="bg-[var(--color-surface)] border border-[var(--color-border-subtle)] shadow-sm rounded-2xl rounded-bl-sm px-4 py-2 text-[13px] font-medium text-[var(--color-text-primary)] max-w-[280px] mb-3">
-            Hungry for knowledge — drop a file in the zone above! 🍽️
+        <div className="w-full border border-dashed border-[var(--color-outline-variant)] rounded-[12px] glass-tint p-10 text-center flex flex-col items-center">
+          <div className="bg-[var(--color-surface)] border border-[var(--color-border-subtle)] shadow-sm rounded-2xl rounded-bl-sm px-4 py-2 text-[14px] font-medium text-[var(--color-text-primary)] max-w-md mb-3">
+            {t(
+              "Chưa có tài liệu nào — hãy kéo thả tệp hoặc dán đường dẫn ở khung phía trên để bắt đầu.",
+              "No documents yet — drop a file or paste a link in the upload zone above to get started."
+            )}
           </div>
           <div className="animate-mascot-float w-16 h-16 rounded-2xl bg-gradient-to-br from-[var(--color-primary)] via-[var(--color-tertiary)] to-[var(--color-tertiary-container)] flex items-center justify-center text-white shadow-[var(--shadow-primary-glow)]">
-            <Bot size={32} />
+            <Bot size={32} aria-hidden="true" />
           </div>
           <p className="text-[16px] font-semibold text-[var(--color-text-primary)] mt-4">
-            Your library is empty
+            {t("Thư viện của bạn đang trống", "Your library is empty")}
           </p>
           <p className="text-[14px] text-[var(--color-text-secondary)] max-w-[320px] mt-1">
-            Upload a lesson file or try a sample to get started.
+            {t(
+              "Tải lên một tệp bài học hoặc dán liên kết để bắt đầu.",
+              "Upload a lesson file or paste a link to get started."
+            )}
           </p>
         </div>
       ) : (

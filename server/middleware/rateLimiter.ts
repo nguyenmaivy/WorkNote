@@ -9,6 +9,7 @@ export const apiLimiter = rateLimit({
   max: RATE_LIMIT_GENERAL.max,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.method === "GET" && req.path.startsWith("/meeting/"),
   message: { error: "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau 1 phút." },
 });
 

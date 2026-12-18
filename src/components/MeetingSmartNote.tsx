@@ -34,7 +34,7 @@ export default function MeetingSmartNote({ sessionId, events }: { sessionId: str
     <details><summary className="cursor-pointer text-xs">Nguồn ({item.source_segment_ids.length})</summary>{item.source_segment_ids.map(id => { const s = sources.get(id); return <p key={id} className="text-xs py-1">{s ? `[${s.start_ms}–${s.end_ms} ms] ${s.text_raw}` : `Segment ${id} — mở lại transcript để xem nguồn`}</p>; })}</details>
   </li>)}</ul></section>;
   return <Card className="p-4 space-y-3"><h3 className="font-semibold">Smart note · local</h3>
-    <p className="text-xs">Note dựa trên STT có thể sai/thiếu; hãy kiểm tra nguồn. Khi đang ghi, yêu cầu chờ đến sau Stop để ưu tiên audio.</p>
+    <p className="text-xs">Note dựa trên STT có thể sai/thiếu; hãy kiểm tra nguồn. Có thể tạo hoặc cập nhật tóm tắt trực tiếp trong lúc họp từ các đoạn đã chốt.</p>
     <Button size="sm" onClick={() => void request()} disabled={busy || state.status === "pending" || state.status === "running"}>Tạo / cập nhật note</Button>
     <p role="status" className="text-xs">Trạng thái: {state.status}</p>
     {(error || state.error) && <p role="alert" className="text-sm">{error || state.error} · Bản note tốt gần nhất được giữ nguyên.</p>}

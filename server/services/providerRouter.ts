@@ -63,6 +63,8 @@ export interface RoutedRequest {
   jsonOutput?: boolean;
   /** Schema JSON output của Gemini */
   responseSchema?: any;
+  /** Schema JSON output cho local llama.cpp server */
+  localJsonSchema?: Record<string, unknown>;
 }
 
 export interface RoutedResponse {
@@ -96,7 +98,11 @@ export function getProviderOrder(task: TaskType): ProviderId[] {
 
 // ─── Local OpenAI-compatible call ────────────────────────────────────────────
 
-export async function callLocalLlm(prompt: string): Promise<string | null> {
+export async function callLocalLlm(
+  prompt: string,
+  jsonOutput = false,
+  localJsonSchema?: Record<string, unknown>
+): Promise<string | null> {
   if (!LOCAL_LLM_ENABLED || !isAvailable("local")) return null;
 
   if (prompt.length > LOCAL_LLM_MAX_INPUT_CHARS && ALLOW_CLOUD_LLM_FALLBACK) {
@@ -131,8 +137,9 @@ export async function callLocalLlm(prompt: string): Promise<string | null> {
     clearTimeout(probeTimeout);
   }
 
+  const timeoutMs = jsonOutput ? Math.max(LOCAL_LLM_TIMEOUT_MS, 90_000) : LOCAL_LLM_TIMEOUT_MS;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), LOCAL_LLM_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     recordCall("local");
     const res = await fetch(`${LOCAL_LLM_BASE_URL}/chat/completions`, {
@@ -142,9 +149,16 @@ export async function callLocalLlm(prompt: string): Promise<string | null> {
       body: JSON.stringify({
         model: LOCAL_LLM_MODEL,
         messages: [{ role: "user", content: localPrompt }],
-        temperature: 0.3,
+        temperature: jsonOutput ? 0.1 : 0.3,
         max_tokens: 2048,
         stream: false,
+        ...(jsonOutput
+          ? {
+              response_format: localJsonSchema
+                ? { type: "json_object", schema: localJsonSchema }
+                : { type: "json_object" },
+            }
+          : {}),
       }),
     });
 
@@ -166,7 +180,7 @@ export async function callLocalLlm(prompt: string): Promise<string | null> {
     return null;
   } catch (e: any) {
     recordError("local");
-    const reason = e?.name === "AbortError" ? `timeout ${LOCAL_LLM_TIMEOUT_MS}ms` : e?.message;
+    const reason = e?.name === "AbortError" ? `timeout ${timeoutMs}ms` : e?.message;
     console.warn(`[ProviderRouter] Local LLM không khả dụng (${reason}); thử cloud fallback.`);
     return null;
   } finally {
@@ -330,7 +344,7 @@ export async function routeRequest(req: RoutedRequest): Promise<RoutedResponse> 
     let text: string | null = null;
 
     if (provider === "local" && req.prompt) {
-      text = await callLocalLlm(req.prompt);
+      text = await callLocalLlm(req.prompt, req.jsonOutput ?? false, req.localJsonSchema);
     } else if (provider === "openrouter" && req.prompt) {
       text = await callOpenRouter(req.prompt, req.jsonOutput ?? false);
     } else if (provider === "groq" && req.prompt) {
@@ -364,12 +378,13 @@ export async function routeRequest(req: RoutedRequest): Promise<RoutedResponse> 
 export async function routeTextTask(
   task: Exclude<TaskType, "VISION" | "STT">,
   prompt: string,
-  opts?: { jsonOutput?: boolean; responseSchema?: any }
+  opts?: { jsonOutput?: boolean; responseSchema?: any; localJsonSchema?: Record<string, unknown> }
 ): Promise<RoutedResponse> {
   return routeRequest({
     task,
     prompt,
     jsonOutput: opts?.jsonOutput,
     responseSchema: opts?.responseSchema,
+    localJsonSchema: opts?.localJsonSchema,
   });
 }

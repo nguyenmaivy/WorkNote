@@ -1,7 +1,7 @@
 import React from "react";
 import { LibraryBig, X, FileText, Image as ImageIcon, Music, Film, Plus } from "lucide-react";
 import type { UploadedFile } from "../../types";
-import { ACCENT_OPTIONS } from "../../constants";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 interface ChatContextPickerProps {
   showContextMobile: boolean;
@@ -10,8 +10,6 @@ interface ChatContextPickerProps {
   files: UploadedFile[];
   onRemoveFromContext: (id: string) => void;
   onAddToContext: (id: string) => void;
-  selectedAccent: "north" | "central" | "south";
-  onSelectAccent: (accent: "north" | "central" | "south") => void;
 }
 
 function getFileIcon(mime: string) {
@@ -30,24 +28,27 @@ export function ChatContextPicker({
   files,
   onRemoveFromContext,
   onAddToContext,
-  selectedAccent,
-  onSelectAccent,
 }: ChatContextPickerProps) {
+  const { t } = useLanguage();
+
   return (
     <aside
+      aria-label={t("Ngữ cảnh tài liệu", "Active context")}
       className={`w-72 border-l border-[var(--color-surface-container-high)] bg-[var(--color-surface)] flex-col overflow-y-auto ${
-        showContextMobile ? "fixed inset-y-0 right-0 z-30 flex" : "hidden lg:flex"
+        showContextMobile ? "fixed inset-y-0 right-0 z-30 flex shadow-xl" : "hidden lg:flex"
       }`}
     >
       <div className="p-4 border-b border-[var(--color-surface-container-high)] sticky top-0 bg-[var(--color-surface)] z-10 flex justify-between items-center">
-        <h3 className="text-[18px] font-semibold text-[var(--color-text-primary)] flex items-center gap-2 font-display">
-          <LibraryBig size={20} className="text-[var(--color-secondary)]" />
-          Active Context
-        </h3>
+        <h2 className="text-[17px] font-semibold text-[var(--color-text-primary)] flex items-center gap-2 font-display">
+          <LibraryBig size={20} aria-hidden="true" className="text-[var(--color-secondary)]" />
+          {t("Ngữ cảnh đang dùng", "Active Context")}
+        </h2>
         {showContextMobile && (
           <button
+            type="button"
             onClick={() => setShowContextMobile(false)}
-            className="lg:hidden p-1 rounded text-[var(--color-text-secondary)]"
+            aria-label={t("Đóng khung ngữ cảnh", "Close active context")}
+            className="lg:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-container-low)]"
           >
             <X size={18} />
           </button>
@@ -57,7 +58,10 @@ export function ChatContextPicker({
       <div className="p-4 space-y-3 flex-1">
         {contextFiles.length === 0 && (
           <p className="text-[13px] text-[var(--color-text-secondary)] italic">
-            No documents in context. Add one below so the AI can reference it.
+            {t(
+              "Chưa có tài liệu nào trong ngữ cảnh. Hãy thêm bên dưới để AI tham chiếu.",
+              "No documents in context. Add one below so the AI can reference it."
+            )}
           </p>
         )}
 
@@ -94,9 +98,9 @@ export function ChatContextPicker({
         })}
 
         <div className="pt-4 mt-4 border-t border-[var(--color-outline-variant)]">
-          <h4 className="text-[12px] font-semibold text-[var(--color-text-secondary)] uppercase tracking-wider mb-2">
-            Available Library
-          </h4>
+          <h3 className="text-[12px] font-semibold text-[var(--color-text-secondary)] uppercase tracking-wider mb-2">
+            {t("Thư viện khả dụng", "Available Library")}
+          </h3>
           <div className="space-y-1">
             {files
               .filter((f) => !contextFiles.find((c) => c.id === f.id))
@@ -105,8 +109,9 @@ export function ChatContextPicker({
                 return (
                   <button
                     key={f.id}
+                    type="button"
                     onClick={() => onAddToContext(f.id)}
-                    className="w-full flex items-center justify-between p-2 rounded hover:bg-[var(--color-surface-container-low)] text-left group transition-colors"
+                    className="w-full flex items-center justify-between p-2 min-h-[36px] rounded hover:bg-[var(--color-surface-container-low)] text-left group transition-colors"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <Icon size={14} className="text-[var(--color-text-secondary)] shrink-0" />
@@ -119,30 +124,17 @@ export function ChatContextPicker({
                 );
               })}
             {files.length === contextFiles.length && files.length > 0 && (
-              <p className="text-[11px] text-[var(--color-text-secondary)]">All files are in context.</p>
+              <p className="text-[12px] text-[var(--color-text-secondary)]">
+                {t("Tất cả tài liệu đã nằm trong ngữ cảnh.", "All files are in context.")}
+              </p>
             )}
             {files.length === 0 && (
-              <p className="text-[11px] text-[var(--color-text-secondary)]">No files uploaded yet.</p>
+              <p className="text-[12px] text-[var(--color-text-secondary)]">
+                {t("Chưa có tệp nào được tải lên.", "No files uploaded yet.")}
+              </p>
             )}
           </div>
         </div>
-      </div>
-
-      <div className="p-4 border-t border-[var(--color-outline-variant)] bg-[var(--color-surface-container-lowest)]">
-        <h4 className="text-[12px] font-semibold text-[var(--color-text-secondary)] uppercase tracking-wider mb-2">
-          Voice Settings
-        </h4>
-        <select
-          value={selectedAccent}
-          onChange={(e) => onSelectAccent(e.target.value as any)}
-          className="w-full p-2 bg-[var(--color-surface)] border border-[var(--color-outline-variant)] rounded-[8px] text-[13px] text-[var(--color-text-primary)] focus:ring-1 focus:ring-[var(--color-primary)] outline-none"
-        >
-          {ACCENT_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
       </div>
     </aside>
   );

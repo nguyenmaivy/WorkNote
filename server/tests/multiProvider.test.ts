@@ -65,6 +65,44 @@ describe("Multi-Provider & Document Extractor Architecture", () => {
     }
   });
 
+  it("passes temperature 0.1 and response_format.schema when callLocalLlm uses jsonOutput + schema", async () => {
+    const originalFetch = globalThis.fetch;
+    let requestUrl = "";
+    let requestBody: any;
+    const schema = {
+      type: "object",
+      properties: { branches: { type: "array", minItems: 2 } },
+      required: ["branches"],
+      additionalProperties: false,
+    };
+
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      requestUrl = String(input);
+      if (requestUrl.endsWith("/models")) {
+        return new Response(JSON.stringify({ data: [{ id: LOCAL_LLM_MODEL }] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      requestBody = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ branches: [] }) } }],
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }) as typeof fetch;
+
+    try {
+      resetProvider("local");
+      const result = await callLocalLlm("Tạo JSON", true, schema);
+      assert.equal(result, JSON.stringify({ branches: [] }));
+      assert.equal(requestUrl, `${LOCAL_LLM_BASE_URL}/chat/completions`);
+      assert.equal(requestBody.temperature, 0.1);
+      assert.deepEqual(requestBody.response_format, { type: "json_object", schema });
+    } finally {
+      globalThis.fetch = originalFetch;
+      resetProvider("local");
+    }
+  });
+
   it("extractDocumentText reads UTF-8 and cleans HTML tags", async () => {
     const tmpPath = path.join(process.cwd(), "uploads", `test-doc-${Date.now()}.html`);
     if (!fs.existsSync(path.dirname(tmpPath))) {

@@ -45,4 +45,39 @@ describe("mindMapGenerationService", () => {
     assert.equal(result.stats.sourceCount, 2);
     assert.equal(result.provider, "local");
   });
+
+  it("passes localJsonSchema (minItems: 2) and falls back to >= 2 branches on invalid JSON", async () => {
+    const capturedOpts: Array<{ jsonOutput: boolean; localJsonSchema?: Record<string, unknown> }> = [];
+    const fakeGenerator = async (
+      _task: "TEXT_SUMMARY",
+      _prompt: string,
+      opts: { jsonOutput: boolean; localJsonSchema?: Record<string, unknown> }
+    ) => {
+      capturedOpts.push(opts);
+      return {
+        provider: "local" as const,
+        model: "test-local-model",
+        text: "invalid non-json output",
+      };
+    };
+
+    const result = await generateMindMap(
+      "Kế hoạch cuộc họp",
+      [
+        {
+          id: "doc-1",
+          title: "Biên bản",
+          content: "Thống nhất lộ trình phát hành quý hai. Phân công kiểm thử tự động. Chốt ngân sách hạ tầng.",
+        },
+      ],
+      fakeGenerator
+    );
+
+    assert.equal(capturedOpts.length, 1);
+    assert.equal(capturedOpts[0].jsonOutput, true);
+    assert.equal((capturedOpts[0].localJsonSchema as any)?.properties?.branches?.minItems, 2);
+    assert.ok((result.mindmap.children?.length ?? 0) >= 2);
+    assert.equal(result.mindmap.children?.[0].label, "Thống nhất lộ trình phát hành quý hai.");
+    assert.equal(result.mindmap.children?.[1].label, "Phân công kiểm thử tự động.");
+  });
 });

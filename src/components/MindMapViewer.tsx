@@ -26,6 +26,8 @@ import {
 interface MindMapViewerProps {
   initialData?: MindMapNode;
   onUpdate?: (updated: MindMapNode) => void;
+  compact?: boolean;
+  className?: string;
 }
 
 type MindMapInstance = InstanceType<typeof MindMap>;
@@ -37,32 +39,45 @@ const LAYOUT_ICONS: Record<SimpleMindMapLayout, React.ReactNode> = {
   organizationStructure: <Building2 size={16} />,
 };
 
-export default function MindMapViewer({ initialData, onUpdate }: MindMapViewerProps) {
+export default function MindMapViewer({ initialData, onUpdate, compact = false, className = "" }: MindMapViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mindMapRef = useRef<MindMapInstance | null>(null);
   const skipExternalSync = useRef(false);
   const onUpdateRef = useRef(onUpdate);
+  const latestDataRef = useRef(initialData);
 
   const [layout, setLayout] = useState<SimpleMindMapLayout>("mindMap");
+  const layoutRef = useRef(layout);
   const [ready, setReady] = useState(false);
   const [scalePercent, setScalePercent] = useState(100);
 
   onUpdateRef.current = onUpdate;
+  latestDataRef.current = initialData;
+  layoutRef.current = layout;
 
   const syncToParent = useCallback(() => {
     const instance = mindMapRef.current;
     if (!instance || !onUpdateRef.current) return;
-    const root = instance.getData(false);
-    if (!root) return;
-    skipExternalSync.current = true;
-    onUpdateRef.current(fromSimpleMindMap(root));
+    try {
+      const root = instance.getData(false);
+      if (!root) return;
+      skipExternalSync.current = true;
+      onUpdateRef.current(fromSimpleMindMap(root));
+    } catch {
+      // ignore read during teardown
+    }
   }, []);
 
   const applyExternalData = useCallback((data?: MindMapNode) => {
     const instance = mindMapRef.current;
-    if (!instance) return;
+    const el = containerRef.current;
+    if (!instance || !el || el.clientWidth <= 0 || el.clientHeight <= 0) return;
     const tree = data || DEFAULT_MIND_MAP_TREE;
-    instance.setData(toSimpleMindMap(tree));
+    try {
+      instance.setData(toSimpleMindMap(tree));
+    } catch {
+      // ignore transient SVG rbox errors when container is hidden
+    }
   }, []);
 
   // Init SimpleMindMap
@@ -70,33 +85,61 @@ export default function MindMapViewer({ initialData, onUpdate }: MindMapViewerPr
     const el = containerRef.current;
     if (!el) return;
 
-    const instance = new MindMap({
-      el,
-      data: toSimpleMindMap(initialData || DEFAULT_MIND_MAP_TREE),
-      layout,
-      theme: "classic4",
-      readonly: false,
-      enableFreeDrag: true,
-      mousewheelAction: "zoom",
-      mousewheelZoomActionReverse: true,
-      isUseCustomNodeContent: false,
-      fit: true,
-    });
+    let disposed = false;
+    let instance: MindMapInstance | null = null;
 
-    mindMapRef.current = instance;
-    setReady(true);
-
-    const handleDataChange = () => syncToParent();
+    const handleDataChange = () => {
+      if (!disposed) syncToParent();
+    };
     const handleViewChange = () => {
-      const view = instance.view.getTransformData();
-      setScalePercent(Math.round((view?.state?.scale ?? 1) * 100));
+      if (disposed || !instance) return;
+      try {
+        const view = instance.view?.getTransformData();
+        setScalePercent(Math.round((view?.state?.scale ?? 1) * 100));
+      } catch {
+        // ignore transient view errors during resize/teardown
+      }
     };
 
-    instance.on("data_change", handleDataChange);
-    instance.on("view_data_change", handleViewChange);
-    instance.on("node_tree_render_end", handleViewChange);
+    const initInstance = () => {
+      if (disposed || instance || el.clientWidth <= 0 || el.clientHeight <= 0) return;
+      try {
+        const created = new MindMap({
+          el,
+          data: toSimpleMindMap(latestDataRef.current || DEFAULT_MIND_MAP_TREE),
+          layout: layoutRef.current,
+          theme: "classic4",
+          readonly: false,
+          enableFreeDrag: true,
+          mousewheelAction: "zoom",
+          mousewheelZoomActionReverse: true,
+          isUseCustomNodeContent: false,
+          fit: true,
+        });
+        instance = created;
+        mindMapRef.current = created;
+        created.on("data_change", handleDataChange);
+        created.on("view_data_change", handleViewChange);
+        created.on("node_tree_render_end", handleViewChange);
+        setReady(true);
+      } catch {
+        instance = null;
+        mindMapRef.current = null;
+      }
+    };
 
-    const ro = new ResizeObserver(() => {
+    initInstance();
+
+    const ro = new ResizeObserver((entries) => {
+      if (disposed) return;
+      const rect = entries[0]?.contentRect;
+      const width = rect ? rect.width : el.clientWidth;
+      const height = rect ? rect.height : el.clientHeight;
+      if (width <= 0 || height <= 0) return;
+      if (!instance) {
+        initInstance();
+        return;
+      }
       try {
         instance.resize();
       } catch {
@@ -106,11 +149,18 @@ export default function MindMapViewer({ initialData, onUpdate }: MindMapViewerPr
     ro.observe(el);
 
     return () => {
+      disposed = true;
       ro.disconnect();
-      instance.off("data_change", handleDataChange);
-      instance.off("view_data_change", handleViewChange);
-      instance.off("node_tree_render_end", handleViewChange);
-      instance.destroy();
+      if (instance) {
+        try {
+          instance.off("data_change", handleDataChange);
+          instance.off("view_data_change", handleViewChange);
+          instance.off("node_tree_render_end", handleViewChange);
+          instance.destroy();
+        } catch {
+          // ignore SVG rbox errors during teardown
+        }
+      }
       mindMapRef.current = null;
       setReady(false);
     };
@@ -142,37 +192,39 @@ export default function MindMapViewer({ initialData, onUpdate }: MindMapViewerPr
   };
 
   return (
-    <Card className="p-0 overflow-hidden flex flex-col h-[78vh] min-h-[600px] border border-[var(--color-border-subtle)]">
-      <div className="flex flex-wrap items-center justify-between border-b border-[var(--color-border-subtle)] px-5 py-3 gap-3 bg-[var(--color-surface)]">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-[8px] bg-[var(--color-primary-fixed)] text-[var(--color-primary)] flex items-center justify-center">
-            <Sparkles size={18} />
+    <Card className={`p-0 overflow-hidden flex flex-col border border-[var(--color-border-subtle)] ${compact ? "h-full min-h-[360px]" : "h-[78vh] min-h-[600px]"} ${className}`}>
+      <div className={`flex flex-wrap items-center justify-between border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)] ${compact ? "px-3 py-2 gap-2" : "px-5 py-3 gap-3"}`}>
+        <div className="flex items-center gap-2.5">
+          <div className={`${compact ? "w-7 h-7" : "w-9 h-9"} rounded-[8px] bg-[var(--color-primary-fixed)] text-[var(--color-primary)] flex items-center justify-center`}>
+            <Sparkles size={compact ? 15 : 18} />
           </div>
           <div>
-            <h2 className="text-[18px] font-semibold text-[var(--color-text-primary)] font-display leading-tight">
+            <h2 className={`${compact ? "text-sm" : "text-[18px]"} font-semibold text-[var(--color-text-primary)] font-display leading-tight`}>
               AI Mind Map Editor
             </h2>
-            <p className="text-[12px] text-[var(--color-text-secondary)]">
-              Powered by{" "}
-              <a
-                href="https://github.com/wanglin2/mind-map"
-                target="_blank"
-                rel="noreferrer"
-                className="text-[var(--color-primary)] hover:underline"
-              >
-                SimpleMindMap
-              </a>
-              {" "}· Tab/Enter thêm node · F2 sửa · kéo thả tự do
-            </p>
+            {!compact && (
+              <p className="text-[12px] text-[var(--color-text-secondary)]">
+                Powered by{" "}
+                <a
+                  href="https://github.com/wanglin2/mind-map"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[var(--color-primary)] hover:underline"
+                >
+                  SimpleMindMap
+                </a>
+                {" "}· Tab/Enter thêm node · F2 sửa · kéo thả tự do
+              </p>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
           {LAYOUT_OPTIONS.map((opt) => (
             <button
               key={opt.id}
               onClick={() => changeLayout(opt.id)}
-              className={`px-3 h-9 rounded-full text-[12px] font-medium flex items-center gap-1.5 border transition-colors ${
+              className={`${compact ? "px-2.5 h-8" : "px-3 h-9"} rounded-full text-[12px] font-medium flex items-center gap-1.5 border transition-colors ${
                 layout === opt.id
                   ? "bg-[var(--color-primary)] text-white border-transparent"
                   : "bg-white text-[var(--color-text-secondary)] border-[var(--color-border-default)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
@@ -180,7 +232,7 @@ export default function MindMapViewer({ initialData, onUpdate }: MindMapViewerPr
               title={opt.label}
             >
               {LAYOUT_ICONS[opt.id]}
-              <span className="hidden sm:inline">{opt.label}</span>
+              {!compact && <span className="hidden sm:inline">{opt.label}</span>}
             </button>
           ))}
 

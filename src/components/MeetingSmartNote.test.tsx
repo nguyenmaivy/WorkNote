@@ -22,6 +22,7 @@ it("requests generation explicitly and disables repeated requests while pending"
   vi.mocked(meetingApi.generateNote).mockResolvedValue({ note: null, status: "pending", error: null });
   render(<MeetingSmartNote sessionId="one" events={[]} />);
   await screen.findByText("Trạng thái: idle");
+  expect(screen.getByText(/trong lúc họp/i)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button"));
   await waitFor(() => expect(meetingApi.generateNote).toHaveBeenCalledWith("one"));
   expect(screen.getByRole("button")).toBeDisabled();

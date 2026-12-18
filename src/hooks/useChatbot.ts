@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import type { ChatMessage, UploadedFile } from "../types";
 
 export interface ChatSession {
@@ -73,12 +73,8 @@ export function useChatbot(files: UploadedFile[], activeFile: UploadedFile | nul
 
   const [userInput, setUserInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [selectedAccent, setSelectedAccent] = useState<"north" | "central" | "south">("north");
-  const [isPlayingVoice, setIsPlayingVoice] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [feedbackMap, setFeedbackMap] = useState<Record<string, "up" | "down">>({});
-
-  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const patchSession = (id: string, patch: Partial<ChatSession>) => {
     setSessions((prev) =>
@@ -163,7 +159,6 @@ export function useChatbot(files: UploadedFile[], activeFile: UploadedFile | nul
             content: m.content,
           })),
           contextFileText: contextText,
-          voiceSettings: { region: selectedAccent },
         }),
       });
 
@@ -215,42 +210,6 @@ export function useChatbot(files: UploadedFile[], activeFile: UploadedFile | nul
     }));
   };
 
-  const handleTTSPlay = async (msgId: string, text: string) => {
-    if (isPlayingVoice === msgId) {
-      if (activeAudioRef.current) activeAudioRef.current.pause();
-      window.speechSynthesis.cancel();
-      setIsPlayingVoice(null);
-      return;
-    }
-    setIsPlayingVoice(msgId);
-    const cleanText = text.replace(/[*#`_\-]/g, " ").trim();
-    try {
-      const response = await fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: cleanText, region: selectedAccent }),
-      });
-      const data = await response.json();
-      if (data.success && data.base64Audio) {
-        const audioUrl = `data:audio/wav;base64,${data.base64Audio}`;
-        const audio = new Audio(audioUrl);
-        activeAudioRef.current = audio;
-        audio.onended = () => setIsPlayingVoice(null);
-        await audio.play();
-      } else {
-        const utterance = new SpeechSynthesisUtterance(cleanText);
-        utterance.lang = "vi-VN";
-        utterance.onend = () => setIsPlayingVoice(null);
-        window.speechSynthesis.speak(utterance);
-      }
-    } catch {
-      const utterance = new SpeechSynthesisUtterance(cleanText);
-      utterance.lang = "vi-VN";
-      utterance.onend = () => setIsPlayingVoice(null);
-      window.speechSynthesis.speak(utterance);
-    }
-  };
-
   const handleMic = () => {
     const Recognition: any =
       (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
@@ -281,9 +240,6 @@ export function useChatbot(files: UploadedFile[], activeFile: UploadedFile | nul
     userInput,
     setUserInput,
     loading,
-    selectedAccent,
-    setSelectedAccent,
-    isPlayingVoice,
     copiedId,
     feedbackMap,
     createNewSession,
@@ -293,7 +249,6 @@ export function useChatbot(files: UploadedFile[], activeFile: UploadedFile | nul
     handleSendMessage,
     handleCopy,
     setFeedback,
-    handleTTSPlay,
     handleMic,
   };
 }

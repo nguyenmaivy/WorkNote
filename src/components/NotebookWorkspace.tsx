@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { ChatMessage, NotebookPage, NotebookSource } from "../types";
 import { notebookApi } from "../services/notebookService";
+import { useLanguage } from "../i18n/LanguageContext";
 import NotebookSourcePanel from "./NotebookSourcePanel";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Card";
@@ -81,6 +82,7 @@ function SourceSummary({ sources }: { sources: NotebookSource[] }) {
 }
 
 export default function NotebookWorkspace() {
+  const { t } = useLanguage();
   const [pages, setPages] = useState<NotebookPage[]>([]);
   const [sources, setSources] = useState<NotebookSource[]>([]);
   const [activePageId, setActivePageId] = useState<string | null>(null);
@@ -224,32 +226,34 @@ export default function NotebookWorkspace() {
     return (
       <div className="flex items-center justify-center py-20 text-[var(--color-text-secondary)]">
         <Loader2 className="animate-spin mr-2" size={20} />
-        Đang tải NotebookLM...
+        {t("Đang tải NotebookLM...", "Loading NotebookLM...")}
       </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[240px_minmax(0,1fr)_360px] gap-4 min-h-[680px]">
+    <div className="grid grid-cols-1 xl:grid-cols-[240px_minmax(0,1fr)_360px] gap-4 min-h-[620px]">
       <Card className="border border-[var(--color-border-subtle)] overflow-hidden h-fit xl:h-full">
         <div className="p-3 border-b border-[var(--color-border-subtle)] flex items-center justify-between gap-2">
-          <span className="text-[13px] font-semibold text-[var(--color-text-secondary)] uppercase">
-            Notebook
-          </span>
+          <h2 className="text-[13px] font-semibold text-[var(--color-text-secondary)] uppercase">
+            {t("Notebook", "Notebooks")}
+          </h2>
           <button
+            type="button"
             onClick={handleCreatePage}
-            className="p-1.5 rounded-[6px] text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-surface-container-low)]"
-            title="Tạo notebook"
+            aria-label={t("Tạo notebook mới", "Create new notebook")}
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[6px] text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-surface-container-low)]"
+            title={t("Tạo notebook", "Create notebook")}
           >
-            <Plus size={15} />
+            <Plus size={16} />
           </button>
         </div>
 
         <div className="max-h-[560px] overflow-y-auto">
           {pages.length === 0 ? (
             <div className="p-5 text-center text-[13px] text-[var(--color-text-secondary)]">
-              <BookOpen size={28} className="mx-auto mb-2 opacity-40" />
-              Chưa có notebook nào
+              <BookOpen size={28} aria-hidden="true" className="mx-auto mb-2 opacity-40" />
+              {t("Chưa có notebook nào", "No notebooks yet")}
             </div>
           ) : (
             pages.map((page) => (
@@ -262,12 +266,13 @@ export default function NotebookWorkspace() {
                 }`}
               >
                 <button
+                  type="button"
                   onClick={() => setActivePageId(page.id)}
-                  className="w-full text-left px-3 py-2.5"
+                  className="w-full text-left px-3 py-2.5 min-h-[44px]"
                 >
                   <span className="block text-[13px] font-medium truncate">{page.title}</span>
-                  <span className="block text-[11px] text-[var(--color-text-secondary)]">
-                    {page.sourceIds.length} nguồn
+                  <span className="block text-[12px] text-[var(--color-text-secondary)]">
+                    {t(`${page.sourceIds.length} nguồn`, `${page.sourceIds.length} sources`)}
                   </span>
                 </button>
               </div>
@@ -279,16 +284,19 @@ export default function NotebookWorkspace() {
       <div className="min-w-0 flex flex-col gap-4">
         <Card className="border border-[var(--color-border-subtle)] p-4">
           {!activePage ? (
-            <div className="text-center py-10">
-              <BookOpen size={42} className="mx-auto mb-3 text-[var(--color-text-secondary)] opacity-50" />
-              <h3 className="text-[18px] font-semibold text-[var(--color-text-primary)] mb-2">
-                Tạo notebook để bắt đầu
-              </h3>
-              <p className="text-[14px] text-[var(--color-text-secondary)] mb-5">
-                Mỗi notebook là một không gian gồm nguồn tài liệu và cuộc trò chuyện dựa trên nguồn đó.
+            <div className="text-center py-8">
+              <BookOpen size={42} aria-hidden="true" className="mx-auto mb-3 text-[var(--color-text-secondary)] opacity-50" />
+              <h2 className="text-[18px] font-semibold text-[var(--color-text-primary)] mb-2">
+                {t("Tạo notebook để bắt đầu", "Create a notebook to begin")}
+              </h2>
+              <p className="text-[14px] text-[var(--color-text-secondary)] mb-5 max-w-md mx-auto">
+                {t(
+                  "Mỗi notebook là một không gian gồm nguồn tài liệu và cuộc trò chuyện dựa trên nguồn đó.",
+                  "Each notebook groups your study sources together with a source-grounded AI conversation."
+                )}
               </p>
               <Button onClick={handleCreatePage} icon={<Plus size={16} />}>
-                Tạo notebook
+                {t("Tạo notebook", "Create notebook")}
               </Button>
             </div>
           ) : (
@@ -296,10 +304,11 @@ export default function NotebookWorkspace() {
               <div className="flex flex-col md:flex-row md:items-center gap-3">
                 <input
                   value={pageTitle}
+                  aria-label={t("Tên notebook", "Notebook title")}
                   onChange={(event) => setPageTitle(event.target.value)}
                   onBlur={handleSaveTitle}
                   className="min-w-0 flex-1 text-[24px] font-semibold bg-transparent outline-none text-[var(--color-text-primary)]"
-                  placeholder="Tên notebook..."
+                  placeholder={t("Tên notebook...", "Notebook title...")}
                 />
                 <div className="flex items-center gap-2">
                   <Button
@@ -309,12 +318,14 @@ export default function NotebookWorkspace() {
                     disabled={savingTitle || !pageTitle.trim()}
                     icon={savingTitle ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                   >
-                    Lưu tên
+                    {t("Lưu tên", "Save title")}
                   </Button>
                   <button
+                    type="button"
                     onClick={() => handleDeletePage(activePage.id)}
-                    className="p-2 rounded-[6px] text-[var(--color-text-secondary)] hover:text-[var(--color-error)] hover:bg-[var(--color-surface-container-low)]"
-                    title="Xóa notebook"
+                    aria-label={t("Xóa notebook", "Delete notebook")}
+                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[6px] text-[var(--color-text-secondary)] hover:text-[var(--color-error)] hover:bg-[var(--color-surface-container-low)]"
+                    title={t("Xóa notebook", "Delete notebook")}
                   >
                     <Trash2 size={16} />
                   </button>
@@ -330,18 +341,24 @@ export default function NotebookWorkspace() {
           )}
         </Card>
 
-        <Card className="border border-[var(--color-border-subtle)] flex-1 flex flex-col min-h-[420px] overflow-hidden">
+        <Card className="border border-[var(--color-border-subtle)] flex-1 flex flex-col min-h-[360px] overflow-hidden">
           <div className="px-4 py-3 border-b border-[var(--color-border-subtle)] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
-              <MessageSquare size={16} className="text-[var(--color-primary)] shrink-0" />
+              <MessageSquare size={16} aria-hidden="true" className="text-[var(--color-primary)] shrink-0" />
               <div className="min-w-0">
-                <h3 className="text-[15px] font-semibold text-[var(--color-text-primary)]">
-                  Hỏi theo nguồn tài liệu
-                </h3>
+                <h2 className="text-[15px] font-semibold text-[var(--color-text-primary)]">
+                  {t("Hỏi theo nguồn tài liệu", "Ask over attached sources")}
+                </h2>
                 <p className="text-[12px] text-[var(--color-text-secondary)] truncate">
                   {attachedSources.length > 0
-                    ? `${attachedSources.length} nguồn đang được dùng làm ngữ cảnh`
-                    : "Đính kèm nguồn để câu trả lời bám tài liệu hơn"}
+                    ? t(
+                        `${attachedSources.length} nguồn đang được dùng làm ngữ cảnh`,
+                        `${attachedSources.length} sources active in context`
+                      )
+                    : t(
+                        "Đính kèm nguồn để câu trả lời bám tài liệu hơn",
+                        "Attach sources for more accurate grounded answers"
+                      )}
                 </p>
               </div>
             </div>
@@ -350,12 +367,18 @@ export default function NotebookWorkspace() {
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
             {!activePage ? (
               <p className="text-[13px] text-[var(--color-text-secondary)] text-center py-10">
-                Chọn hoặc tạo notebook để bắt đầu hỏi đáp.
+                {t(
+                  "Chọn hoặc tạo notebook để bắt đầu hỏi đáp.",
+                  "Select or create a notebook to start asking questions."
+                )}
               </p>
             ) : chatMessages.length === 0 ? (
               <div className="text-center py-8">
                 <p className="text-[14px] text-[var(--color-text-secondary)] mb-4">
-                  Đặt câu hỏi trực tiếp về tài liệu trong notebook này.
+                  {t(
+                    "Đặt câu hỏi trực tiếp về tài liệu trong notebook này.",
+                    "Ask questions directly about the materials in this notebook."
+                  )}
                 </p>
                 <div className="flex flex-wrap justify-center gap-2">
                   {[

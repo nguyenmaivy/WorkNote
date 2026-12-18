@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { UploadedFile } from "../types";
 import { useDocumentUpload } from "../hooks/useDocumentUpload";
+import { useLanguage } from "../i18n/LanguageContext";
 import { FileUploadDropzone } from "./doc-upload/FileUploadDropzone";
 import { FileCardList } from "./doc-upload/FileCardList";
 
@@ -21,6 +22,7 @@ export default function DocUploadSection({
   activeFileId,
   onSelectActiveFile,
 }: DocUploadSectionProps) {
+  const { t } = useLanguage();
   const [isDragging, setIsDragging] = useState<boolean>(false);
   
   // URL Input State
@@ -51,8 +53,14 @@ export default function DocUploadSection({
 
   const onFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fileUrl || !fileUrl.trim().startsWith("http")) {
-      setUrlError("Please enter a valid URL starting with http:// or https://");
+    const trimmed = fileUrl.trim();
+    if (!trimmed || (!trimmed.startsWith("http://") && !trimmed.startsWith("https://"))) {
+      setUrlError(
+        t(
+          "Vui lòng nhập liên kết hợp lệ bắt đầu bằng http:// hoặc https://",
+          "Please enter a valid URL starting with http:// or https://"
+        )
+      );
       return;
     }
     setUrlError(null);
@@ -81,7 +89,7 @@ export default function DocUploadSection({
         onImportFromLink={onFormSubmit}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="w-full">
         <FileCardList
           files={files}
           activeFileId={activeFileId}
@@ -90,7 +98,6 @@ export default function DocUploadSection({
           onRetryFile={retryFile}
           fileProgress={fileProgress}
         />
-        {/* Placeholder for 1/3 column if needed, but it currently takes col-span-2 and doesn't define the 3rd column in the original besides keeping the space open */}
       </div>
     </div>
   );

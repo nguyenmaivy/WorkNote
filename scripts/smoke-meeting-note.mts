@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import { MeetingStore } from "../server/services/meetingStore.js";
-import { MeetingNoteService } from "../server/services/meetingNotes.js";
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
 const isolated = process.argv.includes("--isolated-server");
+if (isolated) {
+  process.env.LOCAL_LLM_BASE_URL = "http://127.0.0.1:11435/v1";
+}
+const { MeetingStore } = await import("../server/services/meetingStore.js");
+const { MeetingNoteService } = await import("../server/services/meetingNotes.js");
 const child = isolated ? spawn(resolve(".venv/Scripts/python.exe"), ["-I", resolve("server/python/local_llm_server.py")], { env: { ...process.env, LOCAL_LLM_PORT: "11435", LOCAL_LLM_HOST: "127.0.0.1", LOCAL_LLM_PARENT_WATCH: "1" }, stdio: ["pipe", "ignore", "pipe"], windowsHide: true }) : null;
 child?.stderr?.on("data", chunk => process.stderr.write(chunk));
 const store = new MeetingStore(":memory:");

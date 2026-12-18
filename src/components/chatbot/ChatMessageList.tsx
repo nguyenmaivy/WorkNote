@@ -1,7 +1,14 @@
 import React from "react";
-import { Bot, Check, Copy, ThumbsDown, ThumbsUp, Volume2, VolumeX } from "lucide-react";
+import { Bot, Check, Copy, FileText, HelpCircle, Languages, ThumbsDown, ThumbsUp } from "lucide-react";
 import type { ChatMessage, UploadedFile } from "../../types";
 import { QUICK_CHAT_CHIPS } from "../../constants";
+import { useLanguage } from "../../i18n/LanguageContext";
+
+const CHIP_ICONS = {
+  summary: FileText,
+  translate: Languages,
+  quiz: HelpCircle,
+};
 
 interface ChatMessageListProps {
   messages: ChatMessage[];
@@ -9,12 +16,10 @@ interface ChatMessageListProps {
   loading: boolean;
   copiedId: string | null;
   feedbackMap: Record<string, "up" | "down">;
-  isPlayingVoice: string | null;
   messagesEndRef: React.RefObject<HTMLDivElement>;
   onSendMessage: (text: string) => void;
   onCopy: (msgId: string, content: string) => void;
   onFeedback: (msgId: string, kind: "up" | "down") => void;
-  onTTSPlay: (msgId: string, content: string) => void;
 }
 
 export function ChatMessageList({
@@ -23,49 +28,58 @@ export function ChatMessageList({
   loading,
   copiedId,
   feedbackMap,
-  isPlayingVoice,
   messagesEndRef,
   onSendMessage,
   onCopy,
   onFeedback,
-  onTTSPlay,
 }: ChatMessageListProps) {
+  const { lang, t } = useLanguage();
+
   return (
-    <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 pb-32">
+    <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
       {/* AI welcome */}
       {messages.length === 0 && (
         <div className="flex items-start gap-4 max-w-4xl mx-auto">
           <div className="w-8 h-8 rounded-full bg-[var(--color-primary-fixed)] text-[var(--color-primary)] flex items-center justify-center shrink-0">
-            <Bot size={16} />
+            <Bot size={16} aria-hidden="true" />
           </div>
-          <div className="bg-[var(--color-surface)] border border-[var(--color-outline-variant)] p-4 rounded-[12px] rounded-tl-none shadow-sm flex-1">
+          <div className="bg-[var(--color-surface)] border border-[var(--color-outline-variant)] p-4 md:p-5 rounded-[12px] rounded-tl-none shadow-sm flex-1">
             <p className="text-[15px] text-[var(--color-text-primary)] mb-3 leading-relaxed">
-              Hello! I'm ready to help you study.
+              {t("Xin chào! Tôi sẵn sàng hỗ trợ bạn học tập.", "Hello! I'm ready to help you study.")}
               {contextFiles.length > 0 ? (
                 <>
-                  {" "}I see you have{" "}
+                  {" "}
+                  {t("Tôi thấy bạn đang mở ", "I see you have ")}
                   <strong>
                     {contextFiles.map((f) => `"${f.name}"`).join(", ")}
-                  </strong>{" "}
-                  open. What would you like to discuss today?
+                  </strong>
+                  {t(". Bạn muốn thảo luận nội dung nào hôm nay?", " open. What would you like to discuss today?")}
                 </>
               ) : (
                 <>
-                  {" "}Upload a document in the Library tab or add one to the context panel on the right to ground our conversation.
+                  {" "}
+                  {t(
+                    "Hãy tải tài liệu lên ở tab Thư viện hoặc thêm vào khung Ngữ cảnh bên phải để AI trả lời bám sát nội dung.",
+                    "Upload a document in the Library tab or add one to the context panel on the right to ground our conversation."
+                  )}
                 </>
               )}
             </p>
             <div className="flex gap-2 mt-3 flex-wrap">
-              {QUICK_CHAT_CHIPS.map((chip, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => onSendMessage(chip.prompt)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--color-primary-fixed)] text-[var(--color-on-primary-fixed)] text-[12px] font-medium border border-[var(--color-primary-fixed-dim)] cursor-pointer hover:bg-[var(--color-primary-fixed-dim)] transition-colors"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-secondary)]" />
-                  {chip.label}
-                </button>
-              ))}
+              {QUICK_CHAT_CHIPS.map((chip, idx) => {
+                const ChipIcon = CHIP_ICONS[chip.iconKey];
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => onSendMessage(lang === "vi" ? chip.promptVi : chip.prompt)}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full bg-[var(--color-primary-fixed)] text-[var(--color-on-primary-fixed)] text-[13px] font-medium border border-[var(--color-primary-fixed-dim)] cursor-pointer hover:bg-[var(--color-primary-fixed-dim)] transition-colors"
+                  >
+                    <ChipIcon size={14} aria-hidden="true" className="text-[var(--color-primary)] shrink-0" />
+                    <span>{lang === "vi" ? chip.labelVi : chip.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -133,17 +147,6 @@ export function ChatMessageList({
                     title="Bad response"
                   >
                     <ThumbsDown size={14} />
-                  </button>
-                  <button
-                    onClick={() => onTTSPlay(m.id, m.content)}
-                    className={`p-1.5 hover:bg-[var(--color-surface-container-low)] rounded transition-colors ${
-                      isPlayingVoice === m.id
-                        ? "text-[var(--color-primary)] bg-[var(--color-primary-fixed)]/30"
-                        : "text-[var(--color-text-secondary)] hover:text-[var(--color-primary)]"
-                    }`}
-                    title={isPlayingVoice === m.id ? "Stop voice" : "Read aloud"}
-                  >
-                    {isPlayingVoice === m.id ? <VolumeX size={14} /> : <Volume2 size={14} />}
                   </button>
                 </div>
               )}

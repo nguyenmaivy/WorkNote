@@ -1782,7 +1782,9 @@ function GameLobbyRoom({
   const rafRef = useRef<number | null>(null);
 
   const [activeTab, setActiveTab] = useState<"chat" | "people" | "character">("chat");
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 640 : false
+  );
   const [channel, setChannel] = useState<ChatChannel>("all");
   const [messages, setMessages] = useState<ChatMsg[]>([
     { id: 1, sender: "system", text: "Chào mừng bạn đến sảnh chờ! Di chuyển bằng phím WASD hoặc chạm/click trực tiếp lên bản đồ để đi.", channel: "all" },
@@ -2096,7 +2098,14 @@ function GameLobbyRoom({
         <div className="absolute top-16 right-3 z-40 w-[min(300px,calc(100%-1.5rem))] rounded-2xl bg-slate-900/95 backdrop-blur-md border border-white/15 shadow-2xl p-4 text-white animate-fade-in">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[13px] font-bold flex items-center gap-1.5"><QrCode size={15} className="text-indigo-300" /> Mời bạn chơi chung</span>
-            <button onClick={() => setShowInvite(false)} className="p-1 rounded-lg hover:bg-white/10 text-slate-300"><XIcon size={16} /></button>
+            <button
+              type="button"
+              onClick={() => setShowInvite(false)}
+              aria-label="Đóng cửa sổ mời bạn"
+              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-white/10 text-slate-300"
+            >
+              <XIcon size={16} />
+            </button>
           </div>
           <div className="flex items-center gap-1.5 mb-2 text-[11px]">
             <span className={`w-2 h-2 rounded-full ${connected ? "bg-emerald-400" : "bg-amber-400"}`} />
@@ -2187,12 +2196,13 @@ function GameLobbyRoom({
                     <Radio size={11} className="animate-glow-pulse" /> LIVE AI
                   </span>
                 </div>
-                <div className="px-3 pt-2.5 flex gap-1.5">
+                <div className="px-3 pt-2.5 flex gap-1.5 flex-wrap">
                   {([["all", "Tất cả"], ["team", "Đồng đội"], ["subject", "Môn học"]] as [ChatChannel, string][]).map(([id, label]) => (
                     <button
                       key={id}
+                      type="button"
                       onClick={() => setChannel(id)}
-                      className={`text-[12px] font-semibold px-3 py-1 rounded-full transition ${channel === id ? "bg-indigo-500 text-white" : "bg-white/8 text-slate-300 hover:bg-white/15"
+                      className={`text-[12px] font-semibold min-h-[34px] px-3 py-1 rounded-full transition ${channel === id ? "bg-indigo-500 text-white" : "bg-white/8 text-slate-300 hover:bg-white/15"
                         }`}
                     >
                       {label}
@@ -2235,6 +2245,7 @@ function GameLobbyRoom({
                 <div className="p-2.5 border-t border-white/10 flex items-center gap-2">
                   <input
                     value={input}
+                    aria-label="Nhập tin nhắn phòng chat sảnh chờ"
                     onChange={(e) => setInput(e.target.value.slice(0, 200))}
                     onKeyDown={(e) => { if (e.key === "Enter") handleSend(); }}
                     placeholder="Ấn để nhập chữ..."

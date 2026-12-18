@@ -3,6 +3,7 @@ import type { NotebookSource, NotebookPage } from "../types";
 import { notebookApi } from "../services/notebookService";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Card";
+import { useLanguage } from "../i18n/LanguageContext";
 import { Upload, Link2, Trash2, FileText, Loader2 } from "lucide-react";
 
 interface NotebookSourcePanelProps {
@@ -18,6 +19,7 @@ export default function NotebookSourcePanel({
   onSourcesChange,
   onPageUpdate,
 }: NotebookSourcePanelProps) {
+  const { t } = useLanguage();
   const fileRef = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -102,15 +104,16 @@ export default function NotebookSourcePanel({
   return (
     <Card className="h-full flex flex-col border border-[var(--color-border-subtle)]">
       <div className="p-4 border-b border-[var(--color-border-subtle)]">
-        <h3 className="text-[15px] font-semibold text-[var(--color-text-primary)] mb-3">
-          Nguồn tài liệu
-        </h3>
+        <h2 className="text-[15px] font-semibold text-[var(--color-text-primary)] mb-3">
+          {t("Nguồn tài liệu", "Sources")}
+        </h2>
 
         <div className="flex flex-col gap-2">
           <input
             ref={fileRef}
             type="file"
             multiple={true}
+            aria-label={t("Tải tài liệu nguồn lên", "Upload source files")}
             className="hidden"
             accept=".pdf,.txt,.md,.docx,.xlsx,.png,.jpg,.jpeg"
             onChange={handleUpload}
@@ -121,39 +124,43 @@ export default function NotebookSourcePanel({
             onClick={() => fileRef.current?.click()}
             disabled={loading}
             icon={loading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-            className="w-full"
+            className="w-full min-h-[40px]"
           >
-            Tải tài liệu lên
+            {t("Tải tài liệu lên", "Upload files")}
           </Button>
 
           <div className="flex gap-2">
             <input
               value={url}
+              aria-label={t("Nhập liên kết tài liệu nguồn", "Enter source URL")}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://..."
-              className="flex-1 text-[13px] px-3 py-2 rounded-[6px] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] outline-none focus:border-[var(--color-primary)]"
+              className="flex-1 min-h-[40px] text-[13px] px-3 py-2 rounded-[6px] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] outline-none focus:border-[var(--color-primary)]"
             />
-            <Button size="sm" onClick={handleAddUrl} disabled={loading} icon={<Link2 size={14} />}>
-              Thêm
+            <Button size="sm" onClick={handleAddUrl} disabled={loading} className="min-h-[40px]" icon={<Link2 size={14} />}>
+              {t("Thêm", "Add")}
             </Button>
           </div>
         </div>
 
         {uploadProgress && (
           <p className="mt-2 text-[12px] text-[var(--color-text-secondary)] flex items-center gap-1.5">
-            <Loader2 size={11} className="animate-spin shrink-0" />
+            <Loader2 size={12} className="animate-spin shrink-0" />
             {uploadProgress}
           </p>
         )}
         {error && (
-          <p className="mt-2 text-[12px] text-[var(--color-error)] whitespace-pre-line">{error}</p>
+          <p role="alert" className="mt-2 text-[12px] text-[var(--color-error)] whitespace-pre-line">{error}</p>
         )}
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 space-y-2">
         {sources.length === 0 ? (
           <p className="text-[13px] text-[var(--color-text-secondary)] text-center py-6">
-            Chưa có nguồn nào. Upload tài liệu hoặc dán link YouTube/Drive.
+            {t(
+              "Chưa có nguồn nào. Tải tài liệu lên hoặc dán liên kết YouTube/Drive.",
+              "No sources yet. Upload files or paste a YouTube/Drive link."
+            )}
           </p>
         ) : (
           sources.map((src) => {

@@ -4,8 +4,6 @@ import {
   Network,
   Gamepad2,
   Mic,
-  BookOpen,
-  PiggyBank,
   Notebook,
 } from "lucide-react";
 import type { TabId, AccentRegion } from "../types";
@@ -15,13 +13,19 @@ import type { LucideIcon } from "lucide-react";
 
 export interface TabConfig {
   id: TabId;
-  /** Short label shown in the sidebar */
+  /** Short label shown in the sidebar (EN) */
   label: string;
-  /** Full hero heading shown above the page content */
+  /** Short label shown in the sidebar (VI) */
+  labelVi: string;
+  /** Full hero heading shown above the page content (EN) */
   pageTitle: string;
+  /** Full hero heading shown above the page content (VI) */
+  pageTitleVi: string;
   icon: LucideIcon;
-  /** Subtitle shown under the hero heading */
+  /** Subtitle shown under the hero heading (EN) */
   desc: string;
+  /** Subtitle shown under the hero heading (VI) */
+  descVi: string;
   /** If true, App.tsx skips the page header + paddings; component fills viewport */
   fullBleed?: boolean;
 }
@@ -30,59 +34,63 @@ export const TABS: TabConfig[] = [
   {
     id: "upload",
     label: "Library",
+    labelVi: "Thư viện",
     pageTitle: "Document Library",
+    pageTitleVi: "Thư Viện Tài Liệu",
     icon: FileText,
     desc: "Upload, organize, and extract text from your study materials.",
+    descVi: "Tải lên, sắp xếp và trích xuất nội dung từ tài liệu học tập của bạn.",
   },
   {
     id: "chat",
     label: "AI Chatbot",
+    labelVi: "Trợ lý AI",
     pageTitle: "Gemini AI Assistant",
+    pageTitleVi: "Trợ Lý Học Tập AI",
     icon: MessageSquare,
     desc: "Chat with AI grounded in your active document — ask questions, summarize, translate, on demand.",
+    descVi: "Trò chuyện cùng AI bám sát tài liệu đang mở — hỏi đáp, tóm tắt và dịch thuật tức thì.",
     fullBleed: true,
   },
   {
     id: "notebook",
     label: "NotebookLM",
+    labelVi: "NotebookLM",
     pageTitle: "NotebookLM Workspace",
+    pageTitleVi: "Không Gian NotebookLM",
     icon: Notebook,
-    desc: "Tạo không gian học tập theo nguồn tài liệu: tải nguồn lên, đính kèm vào notebook và hỏi đáp trực tiếp trên nội dung đó.",
+    desc: "Create source-grounded study notebooks: upload sources, attach them to notebooks, and chat directly over your materials.",
+    descVi: "Tạo không gian học tập theo nguồn tài liệu: tải nguồn lên, đính kèm vào notebook và hỏi đáp trực tiếp trên nội dung đó.",
   },
   {
     id: "mindmap",
     label: "Mind Maps",
+    labelVi: "Sơ đồ tư duy",
     pageTitle: "AI-Powered Mind Map Editor",
+    pageTitleVi: "Trình Tạo Sơ Đồ Tư Duy AI",
     icon: Network,
     desc: "Visualize your knowledge as a hierarchical tree — expand, collapse, and edit branches directly.",
+    descVi: "Trực quan hóa kiến thức thành cây phân cấp — mở rộng, thu gọn và chỉnh sửa nhánh trực tiếp.",
   },
   {
     id: "game",
     label: "RPG Games",
+    labelVi: "Game RPG",
     pageTitle: "Academic RPG Lobby",
+    pageTitleVi: "Sảnh Game Ôn Tập RPG",
     icon: Gamepad2,
     desc: "Review knowledge through an integrated 2D RPG game with quizzes generated from your materials.",
+    descVi: "Ôn tập kiến thức qua trò chơi 2D RPG tích hợp câu hỏi trắc nghiệm từ tài liệu của bạn.",
   },
   {
     id: "meeting",
     label: "Meeting",
+    labelVi: "Họp & Ghi âm",
     pageTitle: "Meeting & Conversation",
+    pageTitleVi: "Họp & Hội Thoại",
     icon: Mic,
-    desc: "Ghi họp local, hội thoại dịch online và công cụ văn bản/TTS — chọn rõ chế độ xử lý dữ liệu.",
-  },
-  {
-    id: "knowledge",
-    label: "Knowledge",
-    pageTitle: "Knowledge Hub",
-    icon: BookOpen,
-    desc: "Welcome back, Scholar. Explore our deep learning resources and start your next technical mastery path or document analysis.",
-  },
-  {
-    id: "budget",
-    label: "Spending",
-    pageTitle: "Student Spending Diary",
-    icon: PiggyBank,
-    desc: "Manage personal finances, track spending, and visualize your study savings fund.",
+    desc: "Local meeting recording, online live translation, and text/TTS tools — choose your data processing mode clearly.",
+    descVi: "Ghi họp local, hội thoại dịch online và công cụ văn bản/TTS — chọn rõ chế độ xử lý dữ liệu.",
   },
 ];
 
@@ -123,41 +131,51 @@ export const LANGUAGE_NAME_MAP: Record<string, string> = Object.fromEntries(
 export interface AccentOption {
   value: AccentRegion;
   label: string;
+  labelVi: string;
   emoji: string;
 }
 
 export const ACCENT_OPTIONS: AccentOption[] = [
-  { value: "north", label: "Northern (Hanoi)", emoji: "🎤" },
-  { value: "central", label: "Central (Huế)", emoji: "🎙️" },
-  { value: "south", label: "Southern (Saigon)", emoji: "📣" },
+  { value: "north", label: "Northern (Hanoi)", labelVi: "Miền Bắc (Hà Nội)", emoji: "" },
+  { value: "central", label: "Central (Huế)", labelVi: "Miền Trung (Huế)", emoji: "" },
+  { value: "south", label: "Southern (Saigon)", labelVi: "Miền Nam (Sài Gòn)", emoji: "" },
 ];
 
 // ─── Quick Chat Chips ─────────────────────────────────────────────────────────
 
 export interface QuickChip {
+  iconKey: "summary" | "translate" | "quiz";
   label: string;
+  labelVi: string;
   prompt: string;
+  promptVi: string;
 }
 
 export const QUICK_CHAT_CHIPS: QuickChip[] = [
   {
-    label: "📝 Quick summary",
+    iconKey: "summary",
+    label: "Quick summary",
+    labelVi: "Tóm tắt nhanh",
     prompt: "Give me a concise bullet-point summary of this lesson.",
+    promptVi: "Hãy tóm tắt bài học này thành các gạch đầu dòng ngắn gọn, dễ nhớ.",
   },
   {
-    label: "🌐 Translate to Vietnamese",
+    iconKey: "translate",
+    label: "Translate to Vietnamese",
+    labelVi: "Dịch sang tiếng Việt",
     prompt:
       "Translate this lesson into Vietnamese, preserving all bullet points, list structure, and headings exactly.",
+    promptVi:
+      "Hãy dịch bài học này sang tiếng Việt, giữ nguyên cấu trúc tiêu đề và các gạch đầu dòng.",
   },
   {
-    label: "🎤 3-region pronunciation",
-    prompt:
-      "Analyze in detail the differences in pronunciation and tone of Vietnamese between the three regions: North, Central, and South.",
-  },
-  {
-    label: "🧙‍♂️ Generate quiz",
+    iconKey: "quiz",
+    label: "Generate quiz",
+    labelVi: "Tạo câu hỏi ôn tập",
     prompt:
       "Generate 3 multiple-choice review questions with the correct answer and a brief explanation for each, based on this lesson.",
+    promptVi:
+      "Tạo 3 câu hỏi trắc nghiệm ôn tập kèm đáp án đúng và giải thích ngắn gọn dựa trên tài liệu này.",
   },
 ];
 

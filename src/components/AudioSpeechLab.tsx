@@ -181,21 +181,64 @@ export default function AudioSpeechLab({ mode, audioBlocked, checkAudio, onActiv
     <h2 className="text-lg font-semibold">{mode === "live" ? "Hội thoại online — mic trình duyệt" : "Văn bản & TTS"}</h2>
     <p className="text-sm">Dịch gửi văn bản tới Google; nhận dạng trình duyệt có thể dùng dịch vụ mạng. Gemini TTS gửi văn bản lên cloud. Giọng trình duyệt tùy thiết bị, không bảo đảm offline. Không tự gửi transcript local; phụ đề online không lưu thành phiên Meeting.</p>
     <div className="flex flex-wrap gap-4">
-      <label>Ngôn ngữ gốc<select aria-label="Ngôn ngữ gốc" disabled={active || busy || playing} value={source} onChange={e => { setSource(e.target.value); setTranslated(""); }}>{SUPPORTED_LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}</select></label>
-      <label>Ngôn ngữ đích<select aria-label="Ngôn ngữ đích" disabled={active || busy || playing} value={target} onChange={e => { setTarget(e.target.value); setTranslated(""); }}>{SUPPORTED_LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}</select></label>
+      <label className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-primary)]">
+        <span>Ngôn ngữ gốc</span>
+        <select
+          aria-label="Ngôn ngữ gốc"
+          disabled={active || busy || playing}
+          value={source}
+          onChange={e => { setSource(e.target.value); setTranslated(""); }}
+          className="h-10 rounded-lg border border-slate-200 bg-white pl-3 text-sm text-[var(--color-text-primary)] outline-none focus:border-indigo-500"
+        >
+          {SUPPORTED_LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
+        </select>
+      </label>
+      <label className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-primary)]">
+        <span>Ngôn ngữ đích</span>
+        <select
+          aria-label="Ngôn ngữ đích"
+          disabled={active || busy || playing}
+          value={target}
+          onChange={e => { setTarget(e.target.value); setTranslated(""); }}
+          className="h-10 rounded-lg border border-slate-200 bg-white pl-3 text-sm text-[var(--color-text-primary)] outline-none focus:border-indigo-500"
+        >
+          {SUPPORTED_LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
+        </select>
+      </label>
     </div>
     {mode === "live" ? <>
-      <label className="flex gap-2"><input type="checkbox" checked={consent} disabled={active || busy} onChange={e => setConsent(e.target.checked)} />Tôi có sự đồng ý của người tham gia và chấp nhận xử lý online.</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={consent} disabled={active || busy} onChange={e => setConsent(e.target.checked)} />Tôi có sự đồng ý của người tham gia và chấp nhận xử lý online.</label>
       {active || busy ? <Button onClick={stop}>Dừng mic online</Button> : <Button disabled={!consent || audioBlocked} onClick={() => void startLiveTranslation()}>Bắt đầu dịch live</Button>}
       <p role="status">{status}</p>
       <div className="flex gap-2"><Button disabled={!lines.length} onClick={exportSubtitlesTxt}>Xuất phụ đề TXT</Button><Button disabled={active || busy} onClick={() => setLines([])}>Xóa bảng</Button></div>
       {lines.map((line, i) => <div key={`${line.id}-${i}`} className="border-t py-2"><small>{line.time}</small><p>{line.original}</p><p>{line.translated}</p></div>)}
     </> : <>
-      <label className="block">Văn bản<textarea aria-label="Văn bản" maxLength={5000} value={text} onChange={e => { setText(e.target.value); setTranslated(""); }} className="block w-full min-h-32 rounded border p-2" /></label>
+      <label className="block text-sm font-medium text-[var(--color-text-primary)] space-y-1.5"><span>Văn bản</span><textarea aria-label="Văn bản" maxLength={5000} value={text} onChange={e => { setText(e.target.value); setTranslated(""); }} className="block w-full min-h-32 rounded-lg border border-slate-200 p-3 text-sm" /></label>
       <Button disabled={busy || playing || !text.trim()} onClick={() => void translateText()}>Dịch văn bản online</Button>
       {translated && <div><p className="whitespace-pre-wrap">{translated}</p><Button disabled={audioBlocked || busy || playing} onClick={() => void play(translated, target, false)}>Đọc bản dịch</Button></div>}
-      <div className="flex flex-wrap gap-4"><label>Vùng giọng Gemini<select value={region} onChange={e => setRegion(e.target.value)}><option value="north">Bắc</option><option value="central">Trung</option><option value="south">Nam</option></select></label><label>Tốc độ {speed}x<input aria-label="Tốc độ" type="range" min="0.5" max="1.5" step="0.1" value={speed} onChange={e => setSpeed(Number(e.target.value))} /></label></div>
-      <label className="block">Cao độ giọng trình duyệt {pitch}x<input aria-label="Cao độ" type="range" min="0.5" max="1.5" step="0.1" value={pitch} onChange={e => setPitch(Number(e.target.value))} /></label>
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-primary)]">
+          <span>Vùng giọng Gemini</span>
+          <select
+            aria-label="Vùng giọng Gemini"
+            value={region}
+            onChange={e => setRegion(e.target.value)}
+            className="h-10 rounded-lg border border-slate-200 bg-white pl-3 text-sm text-[var(--color-text-primary)] outline-none focus:border-indigo-500"
+          >
+            <option value="north">Bắc</option>
+            <option value="central">Trung</option>
+            <option value="south">Nam</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-primary)]">
+          <span>Tốc độ {speed}x</span>
+          <input aria-label="Tốc độ" type="range" min="0.5" max="1.5" step="0.1" value={speed} onChange={e => setSpeed(Number(e.target.value))} />
+        </label>
+      </div>
+      <label className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-primary)]">
+        <span>Cao độ giọng trình duyệt {pitch}x</span>
+        <input aria-label="Cao độ" type="range" min="0.5" max="1.5" step="0.1" value={pitch} onChange={e => setPitch(Number(e.target.value))} />
+      </label>
       <div className="flex flex-wrap gap-2"><Button disabled={audioBlocked || busy || playing || !text.trim()} onClick={() => void play(text, source, true)}>Đọc bằng Gemini online</Button><Button disabled={audioBlocked || busy || playing || !text.trim()} onClick={() => void play(text, source, false)}>Đọc bằng trình duyệt</Button><Button disabled={!playing && !busy} onClick={stop}>Dừng phát / hủy</Button></div>
     </>}
     {error && <p role="alert">{error}</p>}

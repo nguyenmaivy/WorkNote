@@ -11,12 +11,16 @@ class JsonModeTests(unittest.TestCase):
         call = next(node for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'create_chat_completion')
         expression = ast.Expression(call)
         model = MagicMock()
-        for body, expected in [({}, False), ({'response_format': {'type': 'json_object'}}, True), ({'response_format': {'type': 'unsupported'}}, False)]:
-            eval(compile(expression, '<local-chat-call>', 'eval'), {'llm': model, 'body': body, 'messages': [], 'max_tokens': 1200, 'temperature': 0})
+        schema = {'type': 'object', 'properties': {'answer': {'type': 'string'}}, 'required': ['answer']}
+        for body, expected in [({}, False), ({'response_format': {'type': 'json_object'}}, True), ({'response_format': {'type': 'json_object', 'schema': schema}}, True), ({'response_format': {'type': 'json_object', 'schema': 'invalid'}}, True), ({'response_format': {'type': 'unsupported'}}, False), ({'response_format': None}, False)]:
+            eval(compile(expression, '<local-chat-call>', 'eval'), {'llm': model, 'body': body, 'messages': [], 'max_tokens': 1200, 'temperature': 0, 'repeat_penalty': 1.1})
             kwargs = model.create_chat_completion.call_args.kwargs
             self.assertEqual('response_format' in kwargs, expected)
             if expected:
-                self.assertEqual(kwargs['response_format'], {'type': 'json_object'})
+                expected_format = {'type': 'json_object'}
+                if isinstance(body['response_format'].get('schema'), dict):
+                    expected_format['schema'] = schema
+                self.assertEqual(kwargs['response_format'], expected_format)
 
 
 if __name__ == '__main__':

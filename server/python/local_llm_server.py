@@ -83,6 +83,8 @@ class LocalLlmHandler(BaseHTTPRequestHandler):
 
             max_tokens = max(1, min(int(body.get("max_tokens", 1024)), 2048))
             temperature = max(0.0, min(float(body.get("temperature", 0.3)), 2.0))
+            raw_repeat_penalty = body.get("repeat_penalty")
+            repeat_penalty = max(1.0, min(float(1.1 if raw_repeat_penalty is None else raw_repeat_penalty), 1.5))
             started = time.time()
             with model_lock:
                 if llm is None:
@@ -91,8 +93,9 @@ class LocalLlmHandler(BaseHTTPRequestHandler):
                     messages=messages,
                     max_tokens=max_tokens,
                     temperature=temperature,
+                    repeat_penalty=repeat_penalty,
                     stream=False,
-                    **({"response_format": {"type": "json_object"}} if body.get("response_format") == {"type": "json_object"} else {}),
+                    **({"response_format": {"type": "json_object", **({"schema": body["response_format"]["schema"]} if isinstance(body["response_format"].get("schema"), dict) else {})}} if isinstance(body.get("response_format"), dict) and body["response_format"].get("type") == "json_object" else {}),
                 )
 
             choice = response.get("choices", [{}])[0]

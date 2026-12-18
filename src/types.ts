@@ -53,28 +53,6 @@ export interface ChatMessage {
   model?: string;
 }
 
-export type TechTopicId =
-  | "multiplatform_compile"
-  | "qr_scanning"
-  | "expo_tunneling"
-  | "vietnamese_nlp"
-  | "secure_pdf_ocr"
-  | "nlp_promptless"
-  | "formatting_translate"
-  | "image_ocr_flow";
-
-export interface TechTopic {
-  id: TechTopicId;
-  title: string;
-  category: string;
-  question: string;
-  explanation: string;
-  visualCode?: string;
-  diagramSteps?: { title: string; desc: string; icon: string }[];
-}
-
-// ─── API Response Types ───────────────────────────────────────────────────────
-
 export interface ApiStatusResponse {
   success: boolean;
   isDemo: boolean;
@@ -128,8 +106,6 @@ export type TabId =
   | "mindmap"
   | "game"
   | "meeting"
-  | "knowledge"
-  | "budget"
   | "notebook";
 
 // ─── NotebookLM Data Model (WP01) ───────────────────────────────────────────

@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Cloud, FileText, HardDrive, Loader2, Network, Sparkles } from "lucide-react";
-import type { MindMapNode, NotebookPage, UploadedFile } from "../types";
+import type { MindMapNode, NotebookPage, TabId, UploadedFile } from "../types";
 import { mindMapApi } from "../services/mindMapService";
 import { notebookApi } from "../services/notebookService";
+import { useLanguage } from "../i18n/LanguageContext";
 import MindMapViewer from "./MindMapViewer";
 import { Button } from "./ui/Button";
 
@@ -11,6 +12,7 @@ interface MindMapWorkspaceProps {
   activeFileId: string | null;
   onSelectActiveFile: (id: string) => void;
   onUpdateFile: (id: string, update: Partial<UploadedFile>) => void;
+  onNavigateTab?: (tab: TabId) => void;
 }
 
 type Scope = "library" | "notebook";
@@ -20,7 +22,9 @@ export default function MindMapWorkspace({
   activeFileId,
   onSelectActiveFile,
   onUpdateFile,
+  onNavigateTab,
 }: MindMapWorkspaceProps) {
+  const { t } = useLanguage();
   const libraryFiles = useMemo(
     () => files.filter((file) => file.status === "success" && (file.extractedText || file.summary)),
     [files]
@@ -131,19 +135,21 @@ export default function MindMapWorkspace({
 
   return (
     <div className="space-y-4">
-      <div className="border border-[var(--color-border-subtle)] bg-[var(--color-surface)] rounded-[8px] p-3 flex flex-col lg:flex-row lg:items-center gap-3">
-        <div className="flex items-center p-1 bg-[var(--color-surface-container-low)] rounded-[6px] shrink-0">
+      <div className="border border-[var(--color-border-subtle)] bg-[var(--color-surface)] rounded-[10px] p-3 flex flex-col lg:flex-row lg:items-center gap-3">
+        <div className="flex items-center p-1 bg-[var(--color-surface-container-low)] rounded-[8px] shrink-0">
           <button
+            type="button"
             onClick={() => setScope("library")}
-            className={`h-8 px-3 rounded-[5px] text-[13px] font-medium flex items-center gap-1.5 ${scope === "library" ? "bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm" : "text-[var(--color-text-secondary)]"}`}
+            className={`min-h-[36px] px-3 rounded-[6px] text-[13px] font-medium flex items-center gap-1.5 ${scope === "library" ? "bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm" : "text-[var(--color-text-secondary)]"}`}
           >
-            <FileText size={14} /> Library
+            <FileText size={14} aria-hidden="true" /> {t("Thư viện", "Library")}
           </button>
           <button
+            type="button"
             onClick={() => setScope("notebook")}
-            className={`h-8 px-3 rounded-[5px] text-[13px] font-medium flex items-center gap-1.5 ${scope === "notebook" ? "bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm" : "text-[var(--color-text-secondary)]"}`}
+            className={`min-h-[36px] px-3 rounded-[6px] text-[13px] font-medium flex items-center gap-1.5 ${scope === "notebook" ? "bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm" : "text-[var(--color-text-secondary)]"}`}
           >
-            <BookOpen size={14} /> NotebookLM
+            <BookOpen size={14} aria-hidden="true" /> NotebookLM
           </button>
         </div>
 
@@ -151,25 +157,33 @@ export default function MindMapWorkspace({
           {scope === "library" ? (
             <select
               value={selectedFile?.id || ""}
+              aria-label={t("Chọn tệp nguồn từ Thư viện", "Select source file from Library")}
               onChange={(event) => {
                 setSelectedFileId(event.target.value);
                 onSelectActiveFile(event.target.value);
               }}
-              className="w-full h-10 px-3 rounded-[6px] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[13px] outline-none focus:border-[var(--color-primary)]"
+              className="w-full h-10 py-0 px-3 rounded-[8px] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[13px] leading-normal text-[var(--color-text-primary)] outline-none focus:border-[var(--color-primary)]"
             >
-              {libraryFiles.length === 0 && <option value="">Chưa có file đã phân tích</option>}
+              {libraryFiles.length === 0 && (
+                <option value="">{t("Chưa có file đã phân tích", "No analyzed files yet")}</option>
+              )}
               {libraryFiles.map((file) => <option key={file.id} value={file.id}>{file.name}</option>)}
             </select>
           ) : (
             <select
               value={selectedPage?.id || ""}
               disabled={loadingPages}
+              aria-label={t("Chọn notebook nguồn", "Select source notebook")}
               onChange={(event) => setSelectedPageId(event.target.value)}
-              className="w-full h-10 px-3 rounded-[6px] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[13px] outline-none focus:border-[var(--color-primary)] disabled:opacity-60"
+              className="w-full h-10 py-0 px-3 rounded-[8px] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[13px] leading-normal text-[var(--color-text-primary)] outline-none focus:border-[var(--color-primary)] disabled:opacity-60"
             >
-              {pages.length === 0 && <option value="">Chưa có notebook</option>}
+              {pages.length === 0 && (
+                <option value="">{t("Chưa có notebook", "No notebooks yet")}</option>
+              )}
               {pages.map((page) => (
-                <option key={page.id} value={page.id}>{page.title} ({page.sourceIds.length} nguồn)</option>
+                <option key={page.id} value={page.id}>
+                  {page.title} ({t(`${page.sourceIds.length} nguồn`, `${page.sourceIds.length} sources`)})
+                </option>
               ))}
             </select>
           )}
@@ -177,38 +191,54 @@ export default function MindMapWorkspace({
 
         <div className="flex items-center gap-3 shrink-0">
           {selectedMeta && (
-            <span className="text-[11px] text-[var(--color-text-secondary)] flex items-center gap-1.5">
+            <span className="text-[12px] text-[var(--color-text-secondary)] flex items-center gap-1.5">
               {selectedMeta.provider === "local" ? <HardDrive size={13} /> : <Cloud size={13} />}
               {selectedMeta.provider === "local" ? "Local" : "Cloud"} · {selectedMeta.model}
             </span>
           )}
           <span className="text-[12px] text-[var(--color-text-secondary)] whitespace-nowrap">
-            {sourceCount} nguồn
+            {t(`${sourceCount} nguồn`, `${sourceCount} sources`)}
           </span>
           <Button
             size="sm"
             onClick={handleGenerate}
             disabled={!hasSelection || generating}
+            className="min-h-[38px] disabled:!bg-slate-200 disabled:!text-slate-700 disabled:!opacity-100"
             icon={generating ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
           >
-            {selectedMindMap ? "Tạo lại" : "Tạo sơ đồ"}
+            {selectedMindMap ? t("Tạo lại", "Regenerate") : t("Tạo sơ đồ", "Generate Mind Map")}
           </Button>
         </div>
       </div>
 
       {error && (
-        <div className="rounded-[6px] border border-[var(--color-error)]/30 bg-[var(--color-error)]/5 px-3 py-2 text-[13px] text-[var(--color-error)]">
+        <div role="alert" className="rounded-[6px] border border-[var(--color-error)]/30 bg-[var(--color-error)]/5 px-3 py-2 text-[13px] text-[var(--color-error)]">
           {error}
         </div>
       )}
 
       {!hasSelection ? (
-        <div className="min-h-[520px] border border-dashed border-[var(--color-border-subtle)] rounded-[8px] flex flex-col items-center justify-center text-center px-6">
-          <Network size={36} className="text-[var(--color-text-secondary)] opacity-50 mb-3" />
-          <p className="text-[14px] font-medium text-[var(--color-text-primary)]">Chưa có nguồn để tạo sơ đồ</p>
-          <p className="text-[13px] text-[var(--color-text-secondary)] mt-1">
-            Phân tích một file trong Library hoặc đính kèm nguồn vào NotebookLM trước.
+        <div className="min-h-[420px] border border-dashed border-[var(--color-border-subtle)] rounded-[12px] flex flex-col items-center justify-center text-center px-6 py-10">
+          <Network size={36} aria-hidden="true" className="text-[var(--color-text-secondary)] opacity-50 mb-3" />
+          <h2 className="text-[16px] font-semibold text-[var(--color-text-primary)]">
+            {t("Chưa có nguồn để tạo sơ đồ", "No sources available for mind map")}
+          </h2>
+          <p className="text-[14px] text-[var(--color-text-secondary)] mt-1.5 max-w-md">
+            {t(
+              "Phân tích một file trong Thư viện hoặc đính kèm nguồn vào NotebookLM trước để AI tự động dựng sơ đồ tư duy.",
+              "Analyze a file in Library or attach sources in NotebookLM first so AI can build your mind map."
+            )}
           </p>
+          {onNavigateTab && (
+            <div className="flex flex-wrap justify-center gap-2.5 mt-5">
+              <Button size="sm" onClick={() => onNavigateTab("upload")} icon={<FileText size={14} />}>
+                {t("Đi tới Thư viện", "Go to Library")}
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => onNavigateTab("notebook")} icon={<BookOpen size={14} />}>
+                {t("Mở NotebookLM", "Open NotebookLM")}
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="relative">

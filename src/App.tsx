@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import type { TabId } from "./types";
 import { useApiStatus } from "./hooks/useApiStatus";
 import { useFileManager } from "./hooks/useFileManager";
 import { useTranslation } from "./hooks/useTranslation";
+import { useLanguage } from "./i18n/LanguageContext";
 import { TABS } from "./constants";
 import ErrorBoundary from "./components/ErrorBoundary";
 
@@ -12,8 +13,6 @@ import ChatbotSection from "./components/ChatbotSection";
 import MindMapWorkspace from "./components/MindMapWorkspace";
 import EduGamePlayground from "./components/EduGamePlayground";
 import MeetingHub from "./components/MeetingHub";
-import FullstackKnowledgeBase from "./components/FullstackKnowledgeBase";
-import StudentBudgetTracker from "./components/StudentBudgetTracker";
 import NotebookWorkspace from "./components/NotebookWorkspace";
 import AiVideoLab, { isVideoFile } from "./components/AiVideoLab";
 import UserProfileSettings, { getUserProfile, type UserProfile } from "./components/UserProfileSettings";
@@ -36,19 +35,31 @@ export default function App() {
     useFileManager();
   const translation = useTranslation(activeFile);
 
-  const activeTab = TABS.find((t) => t.id === currentTab);
+  const { lang, t } = useLanguage();
+  const activeTab = TABS.find((tItem) => tItem.id === currentTab);
+
+  // Clean up ?room=... query param when leaving RPG Games
+  useEffect(() => {
+    if (currentTab !== "game" && typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("room")) {
+        url.searchParams.delete("room");
+        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      }
+    }
+  }, [currentTab]);
 
   return (
     <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text-primary)] font-sans antialiased overflow-x-hidden">
       {/* Demo Banner */}
       {!hasApiKey && (
         <div className="bg-amber-500 text-amber-950 px-4 py-2.5 text-[13px] font-medium text-center flex items-center justify-center gap-2 shadow-sm border-b border-amber-600/20">
-          <span>⚠️ Demo mode active. Set</span>
+          <span>{t("Đang chạy chế độ Demo. Hãy cấu hình", "Demo mode active. Set")}</span>
           <code className="bg-amber-600/30 px-1.5 py-0.5 rounded text-amber-950 font-bold">
             GEMINI_API_KEY
           </code>
           <span>
-            in <strong>Settings &gt; Secrets</strong> to enable real Gemini processing.
+            {t("trong phần Cài đặt để bật xử lý Gemini trực tuyến.", "in Settings > Secrets to enable real Gemini processing.")}
           </span>
         </div>
       )}
@@ -59,6 +70,7 @@ export default function App() {
         userProfile={userProfile}
         onOpenSidebar={() => setSidebarOpen(true)}
         onOpenSettings={() => setShowSettings(true)}
+        onLogoClick={() => setCurrentTab("upload")}
       />
 
       {/* Layout: Sidebar + Main */}
@@ -74,13 +86,13 @@ export default function App() {
 
         {/* Main Content */}
         <main className="flex-1 min-w-0 p-4 md:p-8 bg-[var(--color-surface-container-lowest)] overflow-y-auto lg:ml-64 transition-all duration-300 flex flex-col min-h-[calc(100vh-4rem)]">
-          <div className="max-w-[1440px] mx-auto w-full flex-1">
-            <header className="mb-8 animate-fade-in">
-              <h1 className="text-[32px] md:text-[40px] font-bold text-[var(--color-text-primary)] tracking-[-0.03em] leading-[1.1] font-display">
-                {activeTab?.pageTitle}
+          <div className="max-w-[1440px] mx-auto w-full flex-1 flex flex-col">
+            <header className="mb-6 md:mb-8 animate-fade-in">
+              <h1 className="text-[28px] md:text-[38px] font-bold text-[var(--color-text-primary)] tracking-[-0.03em] leading-[1.15] font-display">
+                {lang === "vi" ? activeTab?.pageTitleVi : activeTab?.pageTitle}
               </h1>
-              <p className="text-[15px] text-[var(--color-text-secondary)] mt-3 max-w-2xl leading-relaxed">
-                {activeTab?.desc}
+              <p className="text-[15px] text-[var(--color-text-secondary)] mt-2.5 max-w-2xl leading-relaxed">
+                {lang === "vi" ? activeTab?.descVi : activeTab?.desc}
               </p>
             </header>
 
@@ -119,6 +131,7 @@ export default function App() {
                     activeFileId={activeFileId}
                     onSelectActiveFile={setActiveFileId}
                     onUpdateFile={handleUpdateFile}
+                    onNavigateTab={setCurrentTab}
                   />
                 </ErrorBoundary>
               )}
@@ -132,18 +145,6 @@ export default function App() {
               {currentTab === "meeting" && (
                 <ErrorBoundary label="Meeting">
                   <MeetingHub />
-                </ErrorBoundary>
-              )}
-
-              {currentTab === "knowledge" && (
-                <ErrorBoundary label="Knowledge Base">
-                  <FullstackKnowledgeBase />
-                </ErrorBoundary>
-              )}
-
-              {currentTab === "budget" && (
-                <ErrorBoundary label="Student Budget">
-                  <StudentBudgetTracker />
                 </ErrorBoundary>
               )}
 
@@ -184,12 +185,18 @@ export default function App() {
           </div>
 
           {/* Footer */}
-          <footer className="mt-12 pt-8 pb-4 text-center text-[14px] text-[var(--color-text-secondary)] border-t border-[var(--color-border-subtle)]">
-            <p className="font-semibold text-[var(--color-text-primary)] text-[15px]">
-              © 2026 VietLearn AI Studio • Built with Artificial Intelligence
+          <footer className="mt-10 pt-6 pb-4 text-center text-[13px] text-[var(--color-text-secondary)] border-t border-[var(--color-border-subtle)]">
+            <p className="font-semibold text-[var(--color-text-primary)] text-[14px]">
+              {t(
+                "© 2026 VietLearn AI Studio • Xây dựng bằng Trí tuệ nhân tạo",
+                "© 2026 VietLearn AI Studio • Built with Artificial Intelligence"
+              )}
             </p>
-            <p className="mt-2">
-              Local và cloud tùy chế độ. Kiểm tra thông báo dữ liệu trước khi dùng dịch hoặc TTS online.
+            <p className="mt-1.5">
+              {t(
+                "Local và cloud tùy chế độ. Kiểm tra thông báo dữ liệu trước khi dùng dịch hoặc TTS online.",
+                "Local and cloud modes available. Review data notices before using online translation or TTS."
+              )}
             </p>
           </footer>
         </main>

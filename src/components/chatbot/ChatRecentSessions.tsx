@@ -1,6 +1,7 @@
 import React from "react";
 import { PencilLine, X } from "lucide-react";
 import type { ChatSession } from "../../hooks/useChatbot";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 interface ChatRecentSessionsProps {
   sessions: ChatSession[];
@@ -29,20 +30,25 @@ export function ChatRecentSessions({
   onCreateNewSession,
   onDeleteSession,
 }: ChatRecentSessionsProps) {
+  const { t } = useLanguage();
+
   return (
     <aside
+      aria-label={t("Lịch sử trò chuyện", "Recent chats")}
       className={`w-56 border-r border-[var(--color-surface-container-high)] bg-[var(--color-surface)] flex-col overflow-y-auto ${
-        showRecentMobile ? "fixed inset-y-0 left-0 z-30 flex" : "hidden xl:flex"
+        showRecentMobile ? "fixed inset-y-0 left-0 z-30 flex shadow-xl" : "hidden xl:flex"
       }`}
     >
       <div className="p-4 border-b border-[var(--color-surface-container-high)] flex justify-between items-center sticky top-0 bg-[var(--color-surface)] z-10">
-        <h3 className="text-[18px] font-semibold text-[var(--color-text-primary)] font-display">
-          Recent Chats
-        </h3>
+        <h2 className="text-[17px] font-semibold text-[var(--color-text-primary)] font-display">
+          {t("Gần đây", "Recent Chats")}
+        </h2>
         <button
+          type="button"
           onClick={onCreateNewSession}
-          title="New chat"
-          className="p-1 rounded text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-surface-container-low)] transition-colors"
+          aria-label={t("Tạo cuộc trò chuyện mới", "New chat")}
+          title={t("Tạo cuộc trò chuyện mới", "New chat")}
+          className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-surface-container-low)] transition-colors"
         >
           <PencilLine size={18} />
         </button>
@@ -50,7 +56,7 @@ export function ChatRecentSessions({
       <div className="p-2 space-y-1 flex-1">
         {sessions.length === 0 ? (
           <p className="text-[12px] text-[var(--color-text-secondary)] px-3 py-4 text-center">
-            No conversations yet
+            {t("Chưa có cuộc trò chuyện nào", "No conversations yet")}
           </p>
         ) : (
           sessions.map((s) => {
@@ -65,21 +71,23 @@ export function ChatRecentSessions({
                     : "hover:bg-[var(--color-surface-container-low)]"
                 }`}
               >
-                <p className="text-[13px] text-[var(--color-text-primary)] truncate font-medium pr-5">
-                  {s.title || "Untitled"}
+                <p className="text-[13px] text-[var(--color-text-primary)] truncate font-medium pr-8">
+                  {s.title || t("Cuộc trò chuyện mới", "New conversation")}
                 </p>
-                <p className="text-[11px] text-[var(--color-text-secondary)] truncate mt-0.5">
+                <p className="text-[12px] text-[var(--color-text-secondary)] truncate mt-0.5">
                   {formatChatTimestamp(s.updatedAt)}
                 </p>
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (window.confirm("Delete this chat?")) onDeleteSession(s.id);
+                    if (window.confirm(t("Xóa cuộc trò chuyện này?", "Delete this chat?"))) onDeleteSession(s.id);
                   }}
-                  className="absolute right-2 top-2 p-0.5 rounded text-[var(--color-text-secondary)] hover:text-[var(--color-error)] opacity-0 group-hover:opacity-100 transition-opacity"
-                  title="Delete chat"
+                  aria-label={t("Xóa cuộc trò chuyện", "Delete chat")}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[32px] min-h-[32px] flex items-center justify-center rounded-md text-[var(--color-text-secondary)] hover:text-[var(--color-error)] hover:bg-[var(--color-surface)] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                  title={t("Xóa cuộc trò chuyện", "Delete chat")}
                 >
-                  <X size={14} />
+                  <X size={15} />
                 </button>
               </div>
             );

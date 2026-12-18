@@ -1,3 +1,4 @@
+import { LOCAL_LLM_ENABLED } from "../config.js";
 import { routeTextTask, type RoutedResponse } from "./providerRouter.js";
 import { looseParseJson } from "./fileService.js";
 
@@ -29,8 +30,43 @@ export interface MindMapGenerationResult {
 type TextGenerator = (
   task: "TEXT_SUMMARY",
   prompt: string,
-  opts: { jsonOutput: true }
+  opts: { jsonOutput: true; localJsonSchema?: Record<string, unknown> }
 ) => Promise<RoutedResponse>;
+
+const MINDMAP_CHILD_SCHEMA = {
+  type: "object",
+  properties: {
+    label: { type: "string" },
+    sourceIds: { type: "array", items: { type: "string" }, maxItems: 6 },
+  },
+  required: ["label", "sourceIds"],
+  additionalProperties: false,
+};
+
+const MINDMAP_BRANCH_SCHEMA = {
+  type: "object",
+  properties: {
+    label: { type: "string" },
+    sourceIds: { type: "array", items: { type: "string" }, maxItems: 6 },
+    children: { type: "array", items: MINDMAP_CHILD_SCHEMA, maxItems: 6 },
+  },
+  required: ["label", "sourceIds", "children"],
+  additionalProperties: false,
+};
+
+const MINDMAP_BRANCHES_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    branches: {
+      type: "array",
+      items: MINDMAP_BRANCH_SCHEMA,
+      minItems: 2,
+      maxItems: 6,
+    },
+  },
+  required: ["branches"],
+  additionalProperties: false,
+};
 
 const CHUNK_TARGET_CHARS = 9_000;
 const MAX_ANALYZED_CHUNKS = 36;
@@ -134,6 +170,26 @@ function branchesFromResponse(rawText: string, sourceIds: string[]): MindMapNode
     .map((branch: any, index: number) => sanitizeNode(branch, `Chủ đề ${index + 1}`, sourceIds));
 }
 
+function fallbackBranchesFromContent(content: string, sourceId: string): MindMapNodeData[] {
+  const parts = content
+    .split(/\r?\n+|(?<=[.!?。！？])\s+/)
+    .map((part) => part.replace(/^[-*•\d.)\s]+/, "").trim())
+    .filter((part) => part.length > 0);
+  const unique = Array.from(new Set(parts)).slice(0, 4);
+  if (unique.length >= 2) {
+    return unique.map((part) => ({
+      id: "pending",
+      label: part.slice(0, 120),
+      sourceIds: [sourceId],
+    }));
+  }
+  return [{
+    id: "pending",
+    label: (unique[0] || content).slice(0, 120),
+    sourceIds: [sourceId],
+  }];
+}
+
 async function mapWithConcurrency<T, R>(
   items: T[],
   concurrency: number,
@@ -173,26 +229,23 @@ export async function generateMindMap(
 
   let lastProvider: RoutedResponse["provider"] = "local";
   let lastModel = "local";
-  const partialTrees = await mapWithConcurrency(workItems, 2, async ({ document, content, index }) => {
+  const concurrency = LOCAL_LLM_ENABLED ? 1 : 2;
+  const partialTrees = await mapWithConcurrency(workItems, concurrency, async ({ document, content, index }) => {
     const prompt = `Bạn đang lập sơ đồ tư duy cho tài liệu "${document.title}".
 Hãy phân tích phần ${index + 1} dưới đây và trả về JSON duy nhất:
-{"branches":[{"label":"Ý chính","sourceIds":["${document.id}"],"children":[{"label":"Ý phụ","sourceIds":["${document.id}"]}]}]}
-Yêu cầu: 2-6 nhánh có ý nghĩa, nhãn ngắn gọn, không sao chép nguyên đoạn, tối đa 3 tầng và giữ sourceIds.
+{"branches":[{"label":"<Chủ đề cụ thể>","sourceIds":["${document.id}"],"children":[{"label":"<Chi tiết từ nội dung>","sourceIds":["${document.id}"]}]}]}
+Yêu cầu: 2-6 nhánh có ý nghĩa, nhãn ngắn gọn, không sao chép chữ mẫu; đặt tên nhánh bằng nội dung thực tế từ tài liệu, không sao chép nguyên đoạn, tối đa 3 tầng và giữ sourceIds.
 
 NỘI DUNG:
 ${content}`;
-    const response = await generateText("TEXT_SUMMARY", prompt, { jsonOutput: true });
+    const response = await generateText("TEXT_SUMMARY", prompt, { jsonOutput: true, localJsonSchema: MINDMAP_BRANCHES_SCHEMA });
     lastProvider = response.provider;
     lastModel = response.model;
     const branches = branchesFromResponse(response.text, [document.id]);
     return {
       label: `${document.title} - phần ${index + 1}`,
       sourceIds: [document.id],
-      children: branches.length > 0 ? branches : [{
-        id: "pending",
-        label: content.slice(0, 120),
-        sourceIds: [document.id],
-      }],
+      children: branches.length > 0 ? branches : fallbackBranchesFromContent(content, document.id),
     } satisfies Omit<MindMapNodeData, "id">;
   });
 
@@ -203,7 +256,7 @@ ${content}`;
       batches.push(level.slice(index, index + REDUCE_BATCH_SIZE));
     }
 
-    level = await mapWithConcurrency(batches, 2, async (batch) => {
+    level = await mapWithConcurrency(batches, concurrency, async (batch) => {
       const sourceIds = Array.from(new Set(batch.flatMap((node) => node.sourceIds || [])));
       const prompt = `Hợp nhất các dàn ý sau thành một sơ đồ tư duy mạch lạc.
 Gộp nhánh trùng ý, giữ khác biệt giữa các nguồn và giữ sourceIds ở từng node.
@@ -212,7 +265,7 @@ Tối đa 8 nhánh chính, 3 tầng, nhãn ngắn gọn bằng Tiếng Việt.
 
 DÀN Ý:
 ${JSON.stringify(batch)}`;
-      const response = await generateText("TEXT_SUMMARY", prompt, { jsonOutput: true });
+      const response = await generateText("TEXT_SUMMARY", prompt, { jsonOutput: true, localJsonSchema: MINDMAP_BRANCHES_SCHEMA });
       lastProvider = response.provider;
       lastModel = response.model;
       const branches = branchesFromResponse(response.text, sourceIds);

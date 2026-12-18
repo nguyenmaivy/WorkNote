@@ -151,6 +151,8 @@ Cập nhật 27/10/2026: người dùng chấp nhận M1 chuyển M2 cùng giớ
 
 ### M3 — Q&A trên stable transcript
 
+Cập nhật 29/10/2026: đã triển khai baseline storage/retrieval/API/UI và tests mock; chưa nghiệm thu model thật, browser hoặc STT đồng thời. SQLite Node 22.14 trên máy này không có FTS5, baseline dùng substring ranking theo session, không phải BM25. Người dùng yêu cầu tiếp tục M3 dù smoke M2 còn lỗi `Incomplete local LLM output` (exit 1); không coi M2 đã đạt gate. Xem [kết quả M3](meeting_m3_results.md).
+
 Ước lượng: 3–5 ngày.
 
 - SQLite FTS5/BM25 nếu bản SQLite đóng gói có hỗ trợ.

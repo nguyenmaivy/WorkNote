@@ -16,11 +16,16 @@ from pathlib import Path
 MODEL = Path(__file__).resolve().parents[2] / "models" / "stt" / "sherpa-vi-int8-20250420"
 WHISPER_MODEL = MODEL.parent / "whisper-base-ct2"
 WINDOW = 5 * 16000
+PROTOCOL_OUTPUT = None
+SUPPORTED_LANGUAGES = ("auto", "vi", "en", "ja", "zh", "ko", "fr", "de", "es")
 
 
 def load_final_recognizer(args):
     import numpy as np
     from faster_whisper import WhisperModel
+    lang = getattr(args, "language", "auto") or "auto"
+    if lang not in SUPPORTED_LANGUAGES:
+        raise ValueError(f"unsupported language: {lang}")
     model = WhisperModel(str(WHISPER_MODEL), device="cpu", compute_type="int8",
                          cpu_threads=args.threads, num_workers=1, local_files_only=True)
 
@@ -31,14 +36,14 @@ def load_final_recognizer(args):
             return ""
         segments, _ = model.transcribe(
             waveform, task="transcribe",
-            language=None, beam_size=3, condition_on_previous_text=False,
+            language=None if lang == "auto" else lang, beam_size=3, condition_on_previous_text=False,
             initial_prompt=args.vocabulary or None, vad_filter=False)
         return " ".join(segment.text.strip() for segment in segments)
     return recognize
 
 
 def event(kind, **data):
-    print(json.dumps({"type": kind, **data}, ensure_ascii=False, allow_nan=False), flush=True)
+    print(json.dumps({"type": kind, **data}, ensure_ascii=False, allow_nan=False), file=PROTOCOL_OUTPUT or sys.stdout, flush=True)
 
 
 def pcm_to_mono(data, channels):
@@ -75,30 +80,52 @@ def run(args, capture_factory=None, recognizer_factory=None, final_recognizer_fa
     command_thread = threading.Thread(target=commands, daemon=True)
     stream = audio = backend = decoder = None
     try:
+        engine = getattr(args, 'final_engine', 'sherpa')
+        language = getattr(args, 'language', 'auto') or 'auto'
+        if language not in SUPPORTED_LANGUAGES:
+            raise ValueError(f"unsupported language: {language}")
+        enable_preview = (engine == 'sherpa') or (language == 'vi')
         if recognizer_factory is None:
-            import numpy as np
-            import sherpa_onnx
-            for name in ("encoder-epoch-12-avg-8.int8.onnx", "decoder-epoch-12-avg-8.onnx",
-                         "joiner-epoch-12-avg-8.int8.onnx", "tokens.txt"):
-                if not (args.model / name).is_file():
-                    raise FileNotFoundError(f"missing local model file: {args.model / name}")
-            recognizer = sherpa_onnx.OfflineRecognizer.from_transducer(
-                encoder=str(args.model / "encoder-epoch-12-avg-8.int8.onnx"),
-                decoder=str(args.model / "decoder-epoch-12-avg-8.onnx"),
-                joiner=str(args.model / "joiner-epoch-12-avg-8.int8.onnx"),
-                tokens=str(args.model / "tokens.txt"), num_threads=args.threads,
-                sample_rate=16000, feature_dim=80, decoding_method="modified_beam_search", max_active_paths=4)
-            def recognize(samples):
-                waveform = np.asarray(samples, dtype=np.float32) / 32768
-                if len(waveform) < 1600:
-                    waveform = np.pad(waveform, (0, 1600 - len(waveform)))
-                decoder_stream = recognizer.create_stream()
-                decoder_stream.accept_waveform(16000, waveform)
-                recognizer.decode_stream(decoder_stream)
-                return decoder_stream.result.text
+            if enable_preview:
+                import numpy as np
+                import sherpa_onnx
+                for name in ("encoder-epoch-12-avg-8.int8.onnx", "decoder-epoch-12-avg-8.onnx",
+                             "joiner-epoch-12-avg-8.int8.onnx", "tokens.txt"):
+                    if not (args.model / name).is_file():
+                        raise FileNotFoundError(f"missing local model file: {args.model / name}")
+                recognizer = sherpa_onnx.OfflineRecognizer.from_transducer(
+                    encoder=str(args.model / "encoder-epoch-12-avg-8.int8.onnx"),
+                    decoder=str(args.model / "decoder-epoch-12-avg-8.onnx"),
+                    joiner=str(args.model / "joiner-epoch-12-avg-8.int8.onnx"),
+                    tokens=str(args.model / "tokens.txt"), num_threads=args.threads,
+                    sample_rate=16000, feature_dim=80, decoding_method="modified_beam_search", max_active_paths=4)
+                def recognize(samples):
+                    waveform = np.asarray(samples, dtype=np.float32) / 32768
+                    if len(waveform) < 1600:
+                        waveform = np.pad(waveform, (0, 1600 - len(waveform)))
+                    decoder_stream = recognizer.create_stream()
+                    decoder_stream.accept_waveform(16000, waveform)
+                    recognizer.decode_stream(decoder_stream)
+                    return decoder_stream.result.text
+            else:
+                recognize = None
         else:
             recognize = recognizer_factory
-        recognize_final = final_recognizer_factory or (load_final_recognizer(args) if getattr(args, 'final_engine', 'sherpa') == 'whisper' else recognize)
+        if engine == 'funasr' and final_recognizer_factory is None:
+            if __package__:
+                from .meeting_funasr import load_funasr
+            else:
+                from meeting_funasr import load_funasr
+            recognize_final = load_funasr(args)
+        else:
+            recognize_final = final_recognizer_factory or (load_final_recognizer(args) if engine == 'whisper' else recognize)
+        segmenter = None
+        if getattr(args, 'segmentation', 'fixed') == 'speech':
+            if __package__:
+                from .meeting_segmentation import SpeechSegmenter
+            else:
+                from meeting_segmentation import SpeechSegmenter
+            segmenter = SpeechSegmenter(max_seconds=5 if engine == 'funasr' else 10)
         # Load native runtimes before a Windows stdin reader can hold their startup lock.
         command_thread.start()
         if errors:
@@ -164,6 +191,8 @@ def run(args, capture_factory=None, recognizer_factory=None, final_recognizer_fa
         last_meter = 0.0
         capture_end = None
         last_preview = 0
+        last_frame_at = started
+        loopback_idle = False
         while True:
             publish_completed()
             if dropped.is_set():
@@ -182,19 +211,42 @@ def run(args, capture_factory=None, recognizer_factory=None, final_recognizer_fa
             except queue.Empty:
                 if backend and not stop.is_set() and not stream.is_active():
                     raise RuntimeError("capture stream stopped unexpectedly")
+                stream_active = (not backend) or stream.is_active()
+                if not stop.is_set() and stream_active and (time.monotonic() - last_frame_at) >= 1.0:
+                    if segmenter and segmenter.samples:
+                        for utterance, begin, end in segmenter.flush():
+                            submit(utterance, begin, end)
+                        samples = segmenter.samples
+                        active_start = segmenter.start
+                    if args.source == "system":
+                        loopback_idle = True
                 continue
+            last_frame_at = time.monotonic()
             timestamp, data, *overflow = item
             if overflow and overflow[0]:
                 event("gap", start_ms=audio_cursor * 1000 // 16000, end_ms=max(audio_cursor * 1000 // 16000, int((timestamp - started) * 1000)), reason="Capture backend overflow; lost duration unknown")
                 raise RuntimeError("Capture backend overflow")
             frame_offset = max(0, int((timestamp - started) * 16000))
             if frame_offset > audio_cursor + 1600:
-                if samples:
-                    submit(samples, active_start, audio_cursor)
-                    samples = array("h")
-                event("gap", start_ms=audio_cursor * 1000 // 16000,
-                      end_ms=frame_offset * 1000 // 16000, reason="capture_timeline_gap")
-                active_start, resample_state = None, None
+                if args.source == "system" and loopback_idle and (frame_offset - audio_cursor) < 15 * 16000:
+                    if segmenter and segmenter.samples:
+                        for utterance, begin, end in segmenter.flush():
+                            submit(utterance, begin, end)
+                    elif samples:
+                        submit(samples, active_start, audio_cursor)
+                        samples = array("h")
+                    active_start, resample_state = None, None
+                else:
+                    if segmenter:
+                        for utterance, begin, end in segmenter.flush():
+                            submit(utterance, begin, end)
+                    elif samples:
+                        submit(samples, active_start, audio_cursor)
+                        samples = array("h")
+                    event("gap", start_ms=audio_cursor * 1000 // 16000,
+                          end_ms=frame_offset * 1000 // 16000, reason="capture_timeline_gap")
+                    active_start, resample_state = None, None
+            loopback_idle = False
             if active_start is None:
                 active_start = frame_offset
                 audio_cursor = frame_offset
@@ -203,15 +255,22 @@ def run(args, capture_factory=None, recognizer_factory=None, final_recognizer_fa
             chunk = array("h", converted)
             if sys.byteorder != "little":
                 chunk.byteswap()
-            samples.extend(chunk)
+            chunk_start = audio_cursor
             audio_cursor += len(chunk)
-            while len(samples) >= WINDOW:
+            if segmenter:
+                for utterance, begin, end in segmenter.feed(chunk, chunk_start):
+                    submit(utterance, begin, end)
+                samples = segmenter.samples
+                active_start = segmenter.start
+            else:
+                samples.extend(chunk)
+            while not segmenter and len(samples) >= WINDOW:
                 window = samples[:WINDOW]
                 del samples[:WINDOW]
                 submit(window, active_start, active_start + WINDOW)
                 active_start += WINDOW
             # shortcut: re-decode offline context; use a streaming checkpoint if preview CPU or latency becomes excessive.
-            if not stop.is_set() and len(samples) >= 8000 and audio_cursor - last_preview >= 8000:
+            if enable_preview and recognize is not None and not stop.is_set() and (not segmenter or segmenter.speech) and len(samples) >= 8000 and audio_cursor - last_preview >= 8000:
                 submit(samples[:], active_start, audio_cursor, final=False)
                 last_preview = audio_cursor
             if timestamp - last_meter >= 0.2:
@@ -219,7 +278,10 @@ def run(args, capture_factory=None, recognizer_factory=None, final_recognizer_fa
                 last_meter = timestamp
         if errors:
             raise errors[0]
-        if samples:
+        if segmenter:
+            for utterance, begin, end in segmenter.flush():
+                submit(utterance, begin, end)
+        elif samples:
             submit(samples, active_start, audio_cursor)
         publish_completed(wait=True)
         end_ms = int(((capture_end or time.monotonic()) - started) * 1000)
@@ -251,14 +313,19 @@ def run(args, capture_factory=None, recognizer_factory=None, final_recognizer_fa
 
 
 def main():
+    global PROTOCOL_OUTPUT
+    PROTOCOL_OUTPUT = sys.stdout
+    sys.stdout = sys.stderr
     parser = argparse.ArgumentParser()
     parser.add_argument("--devices", action="store_true")
     parser.add_argument("--source", choices=("mic", "system"))
     parser.add_argument("--device", type=int)
     parser.add_argument("--model", type=Path, default=MODEL)
     parser.add_argument("--threads", type=int, default=2)
-    parser.add_argument("--final-engine", choices=("sherpa", "whisper"), default="sherpa")
+    parser.add_argument("--final-engine", choices=("sherpa", "whisper", "funasr"), default="sherpa")
+    parser.add_argument("--language", choices=SUPPORTED_LANGUAGES, default="auto")
     parser.add_argument("--vocabulary", default="")
+    parser.add_argument("--segmentation", choices=("fixed", "speech"), default="fixed")
     args = parser.parse_args()
     if len(args.vocabulary) > 1000:
         parser.error("vocabulary exceeds 1000 characters")
@@ -272,7 +339,7 @@ def main():
                     if info.get("maxInputChannels", 0):
                         devices.append({"index": index, "name": info["name"],
                                         "source": "system" if info.get("isLoopbackDevice") else "mic"})
-                print(json.dumps({"devices": devices}, ensure_ascii=False), flush=True)
+                print(json.dumps({"devices": devices}, ensure_ascii=False), file=PROTOCOL_OUTPUT, flush=True)
             return 0
         except Exception as exc:
             print(f"meeting worker: {str(exc) or type(exc).__name__}", file=sys.stderr, flush=True)

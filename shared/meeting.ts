@@ -1,4 +1,6 @@
-export type MeetingSource = "mic" | "system";
+export type MeetingSource = "mic" | "system" | "web" | "file";
+export const MEETING_LANGUAGES = ["auto", "vi", "en", "ja", "zh", "ko", "fr", "de", "es"] as const;
+export type MeetingLanguage = (typeof MEETING_LANGUAGES)[number];
 export type MeetingStatus = "starting" | "recording" | "stopping" | "stopped" | "error";
 export interface MeetingSegment { id: string; revision: 1; start_ms: number; end_ms: number; source: MeetingSource; text_raw: string }
 export type MeetingEventInput =
@@ -18,8 +20,10 @@ export interface MeetingNoteContent {
   open_questions: MeetingNoteItem[];
 }
 export interface MeetingNoteRevision { session_id: string; revision: number; watermark_seq: number; created_at: string; content: MeetingNoteContent }
+export interface MeetingAnswer { answer: string; insufficient_evidence: boolean; sources: MeetingSegment[]; watermark_seq: number; retrieval_limited: true }
 export interface MeetingNoteState { note: MeetingNoteRevision | null; status: "idle" | "pending" | "running" | "error"; error: string | null }
-export function validSource(x: unknown): x is MeetingSource { return x === "mic" || x === "system"; }
+export function validSource(x: unknown): x is MeetingSource { return x === "mic" || x === "system" || x === "web" || x === "file"; }
+export function validLanguage(x: unknown): x is MeetingLanguage { return typeof x === "string" && (MEETING_LANGUAGES as readonly string[]).includes(x); }
 export function validEvent(x: any): x is MeetingEventInput {
   if (!x || typeof x !== "object") return false;
   if (x.type === "transcript.final") {
